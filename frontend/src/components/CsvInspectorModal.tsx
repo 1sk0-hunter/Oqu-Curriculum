@@ -39,7 +39,7 @@ export function CsvInspectorModal({
       const res = await fetchDatasetPreview({
         class_name: cFilter || undefined,
         goal_code: gFilter || undefined,
-        limit: 80,
+        limit: 500,
       });
       setPreview(res);
       setErrorMsg(null);
@@ -140,8 +140,8 @@ export function CsvInspectorModal({
               <p className="num-tabular text-xs text-slate-500">
                 {preview
                   ? isKz
-                    ? `${preview.source_name} • ${preview.quality.rows} ішінен ${preview.total_matching_rows} жол • ${preview.quality.students} оқушы`
-                    : `${preview.source_name} • показано ${preview.total_matching_rows} из ${preview.quality.rows} строк • ${preview.quality.students} учеников`
+                    ? `${preview.source_name} • ${preview.total_matching_rows} ішінен ${preview.rows.length} жол көрсетілді • ${preview.quality.students} оқушы`
+                    : `${preview.source_name} • показано ${preview.rows.length} из ${preview.total_matching_rows} строк • ${preview.quality.students} учеников`
                   : "..."}
               </p>
             </div>
@@ -268,9 +268,9 @@ export function CsvInspectorModal({
         )}
 
         {/* Table */}
-        <div className="flex-1 overflow-auto p-4 sm:p-5">
+        <div className="flex-1 overflow-auto px-4 pb-4 pt-0 sm:px-5 sm:pb-5 sm:pt-0">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 bg-slate-100 text-xs font-semibold text-slate-700">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-xs font-semibold text-slate-700 shadow-[inset_0_-1px_0_0_#e2e8f0]">
               <tr>
                 <th className="whitespace-nowrap px-2.5 py-2">{isKz ? "Оқушы (ID)" : "Ученик (ID)"}</th>
                 <th className="whitespace-nowrap px-2 py-2">{isKz ? "Сынып" : "Класс"}</th>

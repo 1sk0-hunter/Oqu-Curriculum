@@ -24,13 +24,14 @@
 ## 🚀 Быстрый старт (для команды разработки)
 
 ```powershell
-# 1. Бэкенд (Python 3.12 через uv)
-cd backend
+# 1. Бэкенд (Python 3.12 через uv в корне репозитория)
 uv venv --python 3.12 .venv
-uv pip install fastapi uvicorn pandas numpy scipy pydantic google-genai python-multipart
+uv pip install --python .venv\Scripts\python.exe -e "backend[dev]"
 
 # 2. Фронтенд (Node 20+ / Vite 6 + React + TypeScript)
-cd ../frontend
-npm install
-npm run dev
+Set-Location frontend; npm install; Set-Location ..
+
+# 3. Автотесты и запуск демо (FastAPI :8000 + Vite :5173)
+.venv\Scripts\pytest.exe backend/tests -v
+.\start-demo.ps1
 ```

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+import re
 import pandas as pd
 
 from app.config import (
@@ -87,19 +88,69 @@ def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -
 
     if (df["actual_hours"] < 1).any():
         raise DataValidationError("'actual_hours' must be >= 1 for all rows.")
+    if ((df["actual_hours"] % 1) != 0).any():
+        raise DataValidationError("'actual_hours' must be whole integers (fractional hours are not allowed).")
     if (df["review_hours_plan"] < 0).any():
         raise DataValidationError("'review_hours_plan' must be >= 0 for all rows.")
+    if ((df["review_hours_plan"] % 1) != 0).any():
+        raise DataValidationError("'review_hours_plan' must be whole integers (fractional hours are not allowed).")
 
-    df["actual_hours"] = df["actual_hours"].round().astype(int)
-    df["review_hours_plan"] = df["review_hours_plan"].round().astype(int)
+    df["actual_hours"] = df["actual_hours"].astype(int)
+    df["review_hours_plan"] = df["review_hours_plan"].astype(int)
     df["pre_score"] = df["pre_score"].astype(float)
     df["post_score"] = df["post_score"].astype(float)
+
+    # Cross-row consistency checks
+    student_inconsistent = df.groupby("student_id")[["class_name", "language", "textbook_edition"]].nunique()
+    bad_students = student_inconsistent[(student_inconsistent > 1).any(axis=1)].index.tolist()
+    if bad_students:
+        sample_ids = ", ".join(bad_students[:5])
+        raise DataValidationError(
+            f"Inconsistent class/language/edition across rows for student_id(s): {sample_ids}. "
+            "Each student must belong to a single class, language, and textbook edition."
+        )
+
+    class_inconsistent = df.groupby("class_name")[["language", "textbook_edition"]].nunique()
+    bad_classes = class_inconsistent[(class_inconsistent > 1).any(axis=1)].index.tolist()
+    if bad_classes:
+        sample_cls = ", ".join(bad_classes[:5])
+        raise DataValidationError(
+            f"Inconsistent language or textbook_edition within class(es): {sample_cls}. "
+            "Each class must have a single language and textbook edition."
+        )
+
+    cls_goal_hours = df.groupby(["class_name", "goal_code"])["actual_hours"].nunique()
+    bad_cls_goals = cls_goal_hours[cls_goal_hours > 1].index.tolist()
+    if bad_cls_goals:
+        sample_cg = ", ".join(f"{c}/{g}" for c, g in bad_cls_goals[:5])
+        raise DataValidationError(
+            f"Inconsistent 'actual_hours' within (class_name, goal_code): {sample_cg}. "
+            "All students in the same class and goal must share the same actual_hours."
+        )
+
+    goal_plan_hours = df.groupby("goal_code")["review_hours_plan"].nunique()
+    bad_plan_goals = goal_plan_hours[goal_plan_hours > 1].index.tolist()
+    if bad_plan_goals:
+        sample_pg = ", ".join(bad_plan_goals[:5])
+        raise DataValidationError(
+            f"Inconsistent 'review_hours_plan' within goal_code(s): {sample_pg}. "
+            "Each goal must have a single review_hours_plan across all rows."
+        )
 
     warnings: list[str] = []
     class_counts = df.groupby("class_name")["student_id"].nunique()
     for cls_name, cnt in class_counts.items():
         if cnt < SMALL_SAMPLE_THRESHOLD:
             warnings.append(f"Класс {cls_name}: малая выборка (n={int(cnt)} < {SMALL_SAMPLE_THRESHOLD}).")
+
+    non_std_langs = sorted(set(df["language"].unique()) - {"RU", "KZ"})
+    if non_std_langs:
+        warnings.append(f"Нестандартные коды языка обучения: {', '.join(non_std_langs)} (ожидаются RU/KZ).")
+
+    goal_code_pattern = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
+    non_std_goals = [g for g in sorted(df["goal_code"].unique()) if not goal_code_pattern.match(g)]
+    if non_std_goals:
+        warnings.append(f"Коды целей вне формата ТУП (X.X.X.X): {', '.join(non_std_goals[:5])}.")
 
     report = DataQualityReport(
         valid=True,

@@ -78,7 +78,7 @@ export function KtpRebalancer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "oqupulse_ktp_plan.csv";
+    a.download = "oqupulse_hours_transfer_summary.csv";
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -143,8 +143,8 @@ export function KtpRebalancer({
           >
             <Sparkles className="h-4 w-4 shrink-0" />
             {isKz
-              ? "Авто-оңтайландыру (+1 сағ 5.1.2.16-ға)"
-              : "Авто-оптимизация (+1 ч на 5.1.2.16)"}
+              ? "Ұсынылған сценарийді көрсету (+1 сағ)"
+              : "Показать рекомендуемый сценарий (+1 ч)"}
           </button>
 
           <button
@@ -153,7 +153,7 @@ export function KtpRebalancer({
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <Download className="h-4 w-4 shrink-0" />
-            {isKz ? "КТЖ жүктеу (CSV)" : "Скачать КТП (CSV)"}
+            {isKz ? "Сағат ауыстыру жиынтығы (CSV)" : "Сводка переноса часов (CSV)"}
           </button>
 
           {isOptimized && (
@@ -184,9 +184,16 @@ export function KtpRebalancer({
                 </span>
                 <p className="mt-0.5 text-sm text-slate-700">
                   {isKz
-                    ? `${targetRow.goal_code} бойынша болжамды меңгеру: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы ${rebalance.threshold}% шегінен асады).`
-                    : `Прогноз освоения ${targetRow.goal_code}: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} учеников перешагивают порог ${rebalance.threshold}%).`}
+                    ? `Сценарийлік модель бағасы (${targetRow.goal_code}, α=${rebalance.alpha_diminishing}): ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы ${rebalance.threshold}% шегінен өтуі ықтимал).`
+                    : `Сценарная оценка модели (${targetRow.goal_code}, α=${rebalance.alpha_diminishing}): ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (оценочно +${targetRow.students_gained} уч. выше порога ${rebalance.threshold}%).`}
                 </p>
+                {rebalance.sensitivity && (
+                  <p className="num-tabular mt-1 text-xs font-medium text-slate-600">
+                    {isKz
+                      ? `Сезімталдық ауқымы (α=0.50..1.00): ${rebalance.sensitivity.mastery_low}%..${rebalance.sensitivity.mastery_high}% (+${rebalance.sensitivity.students_low}..+${rebalance.sensitivity.students_high} оқушы)`
+                      : `Диапазон чувствительности модели (α=0.50..1.00): ${rebalance.sensitivity.mastery_low}%..${rebalance.sensitivity.mastery_high}% (+${rebalance.sensitivity.students_low}..+${rebalance.sensitivity.students_high} уч.)`}
+                  </p>
+                )}
               </div>
             </div>
             <div className="num-tabular rounded-lg bg-white px-3.5 py-1.5 text-base font-extrabold text-emerald-700 ring-1 ring-emerald-200">
@@ -412,8 +419,8 @@ export function KtpRebalancer({
               <Users className="h-4 w-4 shrink-0 text-brand-700" />
               <span>
                 {isKz
-                  ? `Шекаралық топ: +1 сағ есебінен ${rebalance.borderline_students.length} оқушы шектен өтеді (${rebalance.deep_gap_count} оқушыға жеке консультация қажет)`
-                  : `Пограничная группа: ${rebalance.borderline_students.length} учеников перейдут порог на +1 ч (ещё ${rebalance.deep_gap_count} — на индивидуальную работу)`}
+                  ? `Сценарийлік модель (дербес дерексіз ID, α=${rebalance.alpha_diminishing}): шекаралық аймақта ${rebalance.borderline_students.length} оқушы (${rebalance.deep_gap_count} оқушыға жеке консультация қажет)`
+                  : `Сценарная модель (обезличенные ID из пограничной зоны, α=${rebalance.alpha_diminishing}): до ${rebalance.borderline_students.length} уч. (ещё ${rebalance.deep_gap_count} — на индивидуальную работу)`}
               </span>
             </div>
             <button

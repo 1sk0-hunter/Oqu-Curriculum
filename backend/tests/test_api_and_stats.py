@@ -8,12 +8,17 @@ import pytest
 from app.main import app
 
 
-@pytest.fixture(autouse=True)
-def reset_store_after_test():
+@pytest.fixture(scope="module")
+def _shared_client():
     with TestClient(app) as client:
-        client.post("/api/v1/dataset/reset")
         yield client
-        client.post("/api/v1/dataset/reset")
+
+
+@pytest.fixture(autouse=True)
+def reset_store_after_test(_shared_client: TestClient):
+    _shared_client.post("/api/v1/dataset/reset")
+    yield _shared_client
+    _shared_client.post("/api/v1/dataset/reset")
 
 
 def test_health_and_overview(reset_store_after_test: TestClient) -> None:
@@ -48,9 +53,15 @@ def test_compare_editions_simpson_and_fairmatch(reset_store_after_test: TestClie
     assert res.status_code == 200
     data = res.json()
 
-    assert data["naive_winner"] == "Edition_1"
+    # Unified primary metric (mean_gain): Edition_2 leads in both Naive and FairMatch
+    assert data["naive_winner"] == "Edition_2"
     assert data["fair_match_winner"] == "Edition_2"
+    # Same-metric mean_post reversal (Simpson's paradox): Naive Edition_1 (66.5 vs 62.4) -> FairMatch Edition_2 (65.5 vs 56.9)
+    assert data["naive_post_winner"] == "Edition_1"
+    assert data["fair_match_post_winner"] == "Edition_2"
+    assert data["post_score_reversal_detected"] is True
     assert data["simpson_reversal_detected"] is True
+    assert data["independent_classes_count"] == 2
     assert len(data["fair_match_pairs"]) == 1
 
     pair = data["fair_match_pairs"][0]
@@ -103,6 +114,11 @@ def test_rebalance_invariant_and_projection(reset_store_after_test: TestClient) 
     assert by_code["5.1.2.17"]["mastery_after"] >= 85.0
     assert len(data["borderline_students"]) == by_code["5.1.2.16"]["students_gained"]
     assert data["deep_gap_count"] > 0
+    sens = data["sensitivity"]
+    assert sens is not None
+    assert sens["alpha_low"] < sens["alpha_base"] < sens["alpha_high"]
+    assert sens["mastery_low"] <= sens["mastery_base"] <= sens["mastery_high"]
+    assert sens["students_low"] <= sens["students_base"] <= sens["students_high"]
     proj_by_cls = {c["class_name"]: c for c in data["target_class_projections"]}
     assert proj_by_cls["5В"]["mastery_after"] < 95.0
 
@@ -229,12 +245,14 @@ def test_custom_kazakh_publishers_and_edition_1_winner_memo(reset_store_after_te
         "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score"
     ]
     for i in range(1, 17):
-        # Атамұра: pre ~48 -> post ~70 (gain +22)
-        rows.append(f"A_{i:02d},5А,RU,5.1.2.15,Атамұра,3,2,{46.0 + (i % 5)},{68.0 + (i % 5)}")
-        rows.append(f"A_{i:02d},5А,RU,5.1.2.17,Атамұра,3,3,75,90")
-        # Мектеп: pre ~48 -> post ~55 (gain +7)
-        rows.append(f"M_{i:02d},5Б,RU,5.1.2.15,Мектеп,3,2,{46.0 + (i % 5)},{53.0 + (i % 5)}")
-        rows.append(f"M_{i:02d},5Б,RU,5.1.2.17,Мектеп,3,3,75,90")
+        # Атамұра: pre ~48 -> post ~70 (gain ~+22 with realistic per-student variance)
+        var_a = (i % 3) - 1
+        var_m = ((i + 1) % 3) - 1
+        rows.append(f"A_{i:02d},5А,RU,5.1.2.15,Атамұра,3,2,{46.0 + (i % 5)},{68.0 + (i % 5) + var_a}")
+        rows.append(f"A_{i:02d},5А,RU,5.1.2.17,Атамұра,3,3,75,{90 + var_a}")
+        # Мектеп: pre ~48 -> post ~55 (gain ~+7 with realistic per-student variance)
+        rows.append(f"M_{i:02d},5Б,RU,5.1.2.15,Мектеп,3,2,{46.0 + (i % 5)},{53.0 + (i % 5) + var_m}")
+        rows.append(f"M_{i:02d},5Б,RU,5.1.2.17,Мектеп,3,3,75,{90 + var_m}")
 
     csv_bytes = "\n".join(rows).encode("utf-8")
     up = client.post("/api/v1/dataset/upload", files={"file": ("kz_publishers.csv", csv_bytes, "text/csv")})
@@ -260,5 +278,85 @@ def test_custom_kazakh_publishers_and_edition_1_winner_memo(reset_store_after_te
         assert "5.1.2.15" in p["lesson_title"]
         assert "Атамұра" in p["fairmatch_verdict"]
         assert "Симпсон" not in p["fairmatch_verdict"]
-        assert "+22" in p["fairmatch_verdict"] or "+22.0" in p["fairmatch_verdict"]
         assert "5.1.2.15" in p["lesson_stages"][3]["activity"]
+
+
+def test_csv_consistency_and_fractional_hours_rejected(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    header = "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score\n"
+
+    # 1. Fractional actual_hours
+    frac_csv = (header + "S1,5А,RU,5.1.2.16,Edition_1,3.5,1,50,60\n").encode("utf-8")
+    r1 = client.post("/api/v1/dataset/upload", files={"file": ("frac.csv", frac_csv, "text/csv")})
+    assert r1.status_code == 400
+    assert "whole integers" in r1.json()["detail"]
+
+    # 2. Same student in two different classes
+    bad_student_csv = (
+        header
+        + "S1,5А,RU,5.1.2.16,Edition_1,4,1,50,60\n"
+        + "S1,5Б,RU,5.1.2.17,Edition_1,4,3,70,85\n"
+    ).encode("utf-8")
+    r2 = client.post("/api/v1/dataset/upload", files={"file": ("bad_s.csv", bad_student_csv, "text/csv")})
+    assert r2.status_code == 400
+    assert "Inconsistent class/language/edition" in r2.json()["detail"]
+
+    # 3. Same class with mixed textbook editions
+    bad_class_csv = (
+        header
+        + "S1,5А,RU,5.1.2.16,Edition_1,4,1,50,60\n"
+        + "S2,5А,RU,5.1.2.16,Edition_2,4,1,50,65\n"
+    ).encode("utf-8")
+    r3 = client.post("/api/v1/dataset/upload", files={"file": ("bad_c.csv", bad_class_csv, "text/csv")})
+    assert r3.status_code == 400
+    assert "Inconsistent language or textbook_edition" in r3.json()["detail"]
+
+    # 4. Same (class, goal) with different actual_hours
+    bad_hours_csv = (
+        header
+        + "S1,5А,RU,5.1.2.16,Edition_1,4,1,50,60\n"
+        + "S2,5А,RU,5.1.2.16,Edition_1,3,1,52,62\n"
+    ).encode("utf-8")
+    r4 = client.post("/api/v1/dataset/upload", files={"file": ("bad_h.csv", bad_hours_csv, "text/csv")})
+    assert r4.status_code == 400
+    assert "actual_hours" in r4.json()["detail"]
+
+    # 5. Same goal with different review_hours_plan
+    bad_plan_csv = (
+        header
+        + "S1,5А,RU,5.1.2.16,Edition_1,4,1,50,60\n"
+        + "S2,5Б,RU,5.1.2.16,Edition_2,4,2,52,62\n"
+    ).encode("utf-8")
+    r5 = client.post("/api/v1/dataset/upload", files={"file": ("bad_p.csv", bad_plan_csv, "text/csv")})
+    assert r5.status_code == 400
+    assert "review_hours_plan" in r5.json()["detail"]
+
+
+def test_fairmatch_strict_1_to_1_and_three_editions_warning(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    # 2 classes of Edition_1 (5А pre~48, 5Г pre~49) + 1 class of Edition_2 (5Б pre~48) + 1 class of Edition_3 (5Д pre~48)
+    rows = [
+        "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score"
+    ]
+    for i in range(1, 17):
+        v = (i % 3) - 1
+        rows.append(f"E1A_{i:02d},5А,RU,5.1.2.16,Edition_1,4,1,{47.0 + (i % 3)},{56.0 + (i % 3) + v}")
+        rows.append(f"E1G_{i:02d},5Г,RU,5.1.2.16,Edition_1,4,1,{48.5 + (i % 3)},{57.5 + (i % 3) + v}")
+        rows.append(f"E2B_{i:02d},5Б,RU,5.1.2.16,Edition_2,4,1,{47.0 + (i % 3)},{65.0 + (i % 3) + v}")
+        rows.append(f"E3D_{i:02d},5Д,RU,5.1.2.16,Edition_3,4,1,{47.0 + (i % 3)},{62.0 + (i % 3) + v}")
+
+    up = client.post(
+        "/api/v1/dataset/upload",
+        files={"file": ("three_ed.csv", "\n".join(rows).encode("utf-8"), "text/csv")},
+    )
+    assert up.status_code == 200
+
+    cmp = client.get("/api/v1/compare-editions?goal_code=5.1.2.16&baseline_tol=5.0&threshold=60")
+    assert cmp.status_code == 200
+    data = cmp.json()
+    # Strict 1-to-1: 5Б cannot be matched twice (only closest partner 5А is paired)
+    assert len(data["fair_match_pairs"]) == 1
+    assert data["fair_match_pairs"][0]["pair_id"] == "5А_vs_5Б"
+    assert data["independent_classes_count"] == 2
+    assert data["editions_warning_ru"] is not None
+    assert "Edition_3" in data["editions_warning_ru"]

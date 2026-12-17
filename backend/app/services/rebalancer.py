@@ -6,8 +6,45 @@ import numpy as np
 import pandas as pd
 
 from app.config import DEFAULT_MASTERY_THRESHOLD, REBALANCE_DIMINISHING_ALPHA
-from app.schemas import BorderlineStudent, ClassProjectionRow, GoalRebalanceRow, RebalanceResponse
+from app.schemas import (
+    BorderlineStudent,
+    ClassProjectionRow,
+    GoalRebalanceRow,
+    RebalanceResponse,
+    ScenarioSensitivity,
+)
 from app.services.stats_engine import classify_mastery_status
+
+
+def _simulate_target_for_alpha(
+    g_df: pd.DataFrame,
+    delta_h: int,
+    alpha: float,
+    threshold: float,
+) -> tuple[float, int]:
+    post_before_all: list[np.ndarray] = []
+    post_after_all: list[np.ndarray] = []
+    for _, c_df in g_df.groupby("class_name", sort=False):
+        pre = c_df["pre_score"].to_numpy()
+        post = c_df["post_score"].to_numpy()
+        act_h = int(c_df["actual_hours"].iloc[0])
+        mean_gain = float((post - pre).mean())
+        eff = max(mean_gain / max(act_h, 1), 0.5)
+        if delta_h == 0:
+            post_hat = post.copy()
+        else:
+            post_hat = np.clip(
+                post + delta_h * alpha * eff * (1.0 - post / 115.0),
+                0.0,
+                100.0,
+            )
+        post_before_all.append(post)
+        post_after_all.append(post_hat)
+    all_before = np.concatenate(post_before_all)
+    all_after = np.concatenate(post_after_all)
+    mastery_after = round(float((all_after >= threshold).mean() * 100.0), 1)
+    gained = int((all_after >= threshold).sum() - (all_before >= threshold).sum())
+    return mastery_after, gained
 
 
 def compute_rebalance(
@@ -169,6 +206,23 @@ def compute_rebalance(
 
     borderline_students.sort(key=lambda s: (s.class_name, s.student_id))
 
+    target_df = df[df["goal_code"] == effective_target]
+    target_delta_h = after_hours[effective_target] - before_hours[effective_target]
+    m_low, s_low = _simulate_target_for_alpha(target_df, target_delta_h, 0.5, threshold)
+    m_base, s_base = _simulate_target_for_alpha(target_df, target_delta_h, REBALANCE_DIMINISHING_ALPHA, threshold)
+    m_high, s_high = _simulate_target_for_alpha(target_df, target_delta_h, 1.0, threshold)
+    sensitivity = ScenarioSensitivity(
+        alpha_low=0.5,
+        mastery_low=m_low,
+        students_low=s_low,
+        alpha_base=REBALANCE_DIMINISHING_ALPHA,
+        mastery_base=m_base,
+        students_base=s_base,
+        alpha_high=1.0,
+        mastery_high=m_high,
+        students_high=s_high,
+    )
+
     return RebalanceResponse(
         total_hours_before=total_before,
         total_hours_after=total_after,
@@ -181,12 +235,15 @@ def compute_rebalance(
         target_class_projections=target_class_projections,
         borderline_students=borderline_students,
         deep_gap_count=deep_gap_count,
+        sensitivity=sensitivity,
         disclaimer_ru=(
-            f"Ориентировочный сценарный прогноз на основе фактического КПД часа по классам "
-            f"с коэффициентом убывающей отдачи α={REBALANCE_DIMINISHING_ALPHA}, а не безусловная гарантия."
+            f"Сценарная оценка модели на основе фактического КПД часа по классам "
+            f"(базовый α={REBALANCE_DIMINISHING_ALPHA}, диапазон чувствительности α=0.50..1.00: "
+            f"{m_low}%..{m_high}%, +{s_low}..+{s_high} уч.). Это ориентир планирования, а не гарантия результата."
         ),
         disclaimer_kz=(
-            f"Сыныптар бойынша нақты сағат тиімділігі (ПӘК) негізіндегі "
-            f"α={REBALANCE_DIMINISHING_ALPHA} кему коэффициентімен есептелген бағдарлы болжам."
+            f"Сыныптар бойынша нақты сағат тиімділігіне негізделген сценарийлік модель бағасы "
+            f"(базалық α={REBALANCE_DIMINISHING_ALPHA}, сезімталдық ауқымы α=0.50..1.00: "
+            f"{m_low}%..{m_high}%, +{s_low}..+{s_high} оқушы). Бұл кепілдік емес, жоспарлау бағдары."
         ),
     )

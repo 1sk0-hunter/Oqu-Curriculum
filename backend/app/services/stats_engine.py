@@ -241,87 +241,109 @@ def _compute_pairs_and_winner(
     g_df: pd.DataFrame,
     class_metrics: list[ClassComparisonMetric],
     baseline_tol: float,
-) -> tuple[list[FairMatchPair], str | None, set[str]]:
+) -> tuple[list[FairMatchPair], str | None, str | None, set[str], list[str]]:
     editions = sorted({m.textbook_edition for m in class_metrics})
     if len(editions) < 2:
-        return [], None, set()
+        return [], None, None, set(), []
 
     ed_a, ed_b = editions[0], editions[1]
+    extra_editions = editions[2:]
     ed1_classes = [m for m in class_metrics if m.textbook_edition == ed_a]
     ed2_classes = [m for m in class_metrics if m.textbook_edition == ed_b]
 
-    pairs: list[FairMatchPair] = []
-    matched_names: set[str] = set()
-
+    # Greedy 1-to-1 matching sorted by smallest baseline difference, then equal hours
+    candidates: list[tuple[float, int, str, str, ClassComparisonMetric, ClassComparisonMetric]] = []
     for c1 in ed1_classes:
         for c2 in ed2_classes:
             if c1.language != c2.language:
                 continue
             baseline_diff = abs(c1.mean_pre - c2.mean_pre)
-            if baseline_diff > baseline_tol:
-                continue
-
-            g1 = (g_df[g_df["class_name"] == c1.class_name]["post_score"] - g_df[g_df["class_name"] == c1.class_name]["pre_score"]).to_numpy()
-            g2 = (g_df[g_df["class_name"] == c2.class_name]["post_score"] - g_df[g_df["class_name"] == c2.class_name]["pre_score"]).to_numpy()
-
-            diff_gain = round(float(g2.mean() - g1.mean()), 2)
-            ci_low, ci_high = _bootstrap_diff_ci(g2, g1)
-            _, p_val = stats.ttest_ind(g2, g1, equal_var=False)
-            p_val_clean = round(float(p_val), 6) if np.isfinite(p_val) else 1.0
-
-            hours_equal = c1.actual_hours == c2.actual_hours
-            small_flag = c1.is_small_sample or c2.is_small_sample
-            ci_crosses_zero = ci_low <= 0.0 <= ci_high
-
-            if ci_crosses_zero and (c1.n + c2.n < 20):
-                light: TrafficLight = "red"
-            elif small_flag or not hours_equal or ci_crosses_zero:
-                light = "yellow"
-            else:
-                light = "green"
-
-            if ci_crosses_zero:
-                winner = "Inconclusive"
-            else:
-                winner = ed_b if diff_gain > 0 else ed_a
-
-            eff_diff = round(c2.efficiency_per_hour - c1.efficiency_per_hour, 2)
-            p_str = "p < 0.001" if p_val_clean < 0.001 else f"p = {p_val_clean:.4f}"
-            ed_a_ru, ed_b_ru = _display_edition(ed_a, "ru"), _display_edition(ed_b, "ru")
-            ed_a_kz, ed_b_kz = _display_edition(ed_a, "kz"), _display_edition(ed_b, "kz")
-            explanation_ru = (
-                f"Сопоставимая пара ({c1.language}): {c1.class_name} ({ed_a_ru}, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
-                f"и {c2.class_name} ({ed_b_ru}, вход {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
-                f"Разница прироста ({ed_b_ru} − {ed_a_ru}): {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
-            )
-            explanation_kz = (
-                f"Салыстырмалы жұп ({c1.language}): {c1.class_name} ({ed_a_kz}, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
-                f"және {c2.class_name} ({ed_b_kz}, кіріс {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
-                f"Өсім айырмасы ({ed_b_kz} − {ed_a_kz}): {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
-            )
-
-            pairs.append(
-                FairMatchPair(
-                    pair_id=f"{c1.class_name}_vs_{c2.class_name}",
-                    language=c1.language,
-                    edition_1_class=c1,
-                    edition_2_class=c2,
-                    baseline_diff=round(baseline_diff, 1),
-                    diff_gain=diff_gain,
-                    diff_gain_ci_low=ci_low,
-                    diff_gain_ci_high=ci_high,
-                    p_value=p_val_clean,
-                    efficiency_diff=eff_diff,
-                    hours_equal=hours_equal,
-                    small_sample_flag=small_flag,
-                    winner_edition=winner,
-                    traffic_light=light,
-                    explanation_ru=explanation_ru,
-                    explanation_kz=explanation_kz,
+            if baseline_diff <= baseline_tol:
+                candidates.append(
+                    (
+                        baseline_diff,
+                        abs(c1.actual_hours - c2.actual_hours),
+                        c1.class_name,
+                        c2.class_name,
+                        c1,
+                        c2,
+                    )
                 )
+
+    candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+
+    pairs: list[FairMatchPair] = []
+    matched_names: set[str] = set()
+    used_ed1: set[str] = set()
+    used_ed2: set[str] = set()
+
+    for baseline_diff, _, _, _, c1, c2 in candidates:
+        if c1.class_name in used_ed1 or c2.class_name in used_ed2:
+            continue
+        used_ed1.add(c1.class_name)
+        used_ed2.add(c2.class_name)
+
+        g1 = (g_df[g_df["class_name"] == c1.class_name]["post_score"] - g_df[g_df["class_name"] == c1.class_name]["pre_score"]).to_numpy()
+        g2 = (g_df[g_df["class_name"] == c2.class_name]["post_score"] - g_df[g_df["class_name"] == c2.class_name]["pre_score"]).to_numpy()
+
+        diff_gain = round(float(g2.mean() - g1.mean()), 2)
+        ci_low, ci_high = _bootstrap_diff_ci(g2, g1)
+        _, p_val = stats.ttest_ind(g2, g1, equal_var=False)
+        p_val_clean = round(float(p_val), 6) if np.isfinite(p_val) else 1.0
+
+        hours_equal = c1.actual_hours == c2.actual_hours
+        small_flag = c1.is_small_sample or c2.is_small_sample
+        ci_crosses_zero = ci_low <= 0.0 <= ci_high
+
+        if ci_crosses_zero and (c1.n + c2.n < 20):
+            light: TrafficLight = "red"
+        elif small_flag or not hours_equal or ci_crosses_zero:
+            light = "yellow"
+        else:
+            light = "green"
+
+        if ci_crosses_zero:
+            winner = "Inconclusive"
+        else:
+            winner = ed_b if diff_gain > 0 else ed_a
+
+        eff_diff = round(c2.efficiency_per_hour - c1.efficiency_per_hour, 2)
+        p_str = "p < 0.001" if p_val_clean < 0.001 else f"p = {p_val_clean:.4f}"
+        ed_a_ru, ed_b_ru = _display_edition(ed_a, "ru"), _display_edition(ed_b, "ru")
+        ed_a_kz, ed_b_kz = _display_edition(ed_a, "kz"), _display_edition(ed_b, "kz")
+        explanation_ru = (
+            f"Сопоставимая пара 1-к-1 ({c1.language}): {c1.class_name} ({ed_a_ru}, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
+            f"и {c2.class_name} ({ed_b_ru}, вход {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
+            f"Разница прироста ({ed_b_ru} − {ed_a_ru}): {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
+        )
+        explanation_kz = (
+            f"1-ге-1 салыстырмалы жұп ({c1.language}): {c1.class_name} ({ed_a_kz}, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
+            f"және {c2.class_name} ({ed_b_kz}, кіріс {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
+            f"Өсім айырмасы ({ed_b_kz} − {ed_a_kz}): {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
+        )
+
+        pairs.append(
+            FairMatchPair(
+                pair_id=f"{c1.class_name}_vs_{c2.class_name}",
+                language=c1.language,
+                edition_1_class=c1,
+                edition_2_class=c2,
+                baseline_diff=round(baseline_diff, 1),
+                diff_gain=diff_gain,
+                diff_gain_ci_low=ci_low,
+                diff_gain_ci_high=ci_high,
+                p_value=p_val_clean,
+                efficiency_diff=eff_diff,
+                hours_equal=hours_equal,
+                small_sample_flag=small_flag,
+                winner_edition=winner,
+                traffic_light=light,
+                explanation_ru=explanation_ru,
+                explanation_kz=explanation_kz,
             )
-            matched_names.add(c1.class_name)
-            matched_names.add(c2.class_name)
+        )
+        matched_names.add(c1.class_name)
+        matched_names.add(c2.class_name)
 
     # Causal honesty: with only 1 class per edition, textbook effect cannot be separated
     # from teacher/class effect -> downgrade "green" to "yellow" with an explicit caveat.
@@ -342,6 +364,7 @@ def _compute_pairs_and_winner(
 
     if not pairs:
         overall_winner = None
+        fair_post_winner = None
     else:
         valid_winners = [p.winner_edition for p in pairs if p.winner_edition in (ed_a, ed_b)]
         if not valid_winners:
@@ -352,7 +375,14 @@ def _compute_pairs_and_winner(
             avg_diff = float(np.mean([p.diff_gain for p in pairs]))
             overall_winner = ed_b if avg_diff > 0 else ed_a
 
-    return pairs, overall_winner, matched_names
+        ed1_post_avg = float(np.mean([p.edition_1_class.mean_post for p in pairs]))
+        ed2_post_avg = float(np.mean([p.edition_2_class.mean_post for p in pairs]))
+        if abs(ed2_post_avg - ed1_post_avg) < 1e-6:
+            fair_post_winner = "Inconclusive"
+        else:
+            fair_post_winner = ed_b if ed2_post_avg > ed1_post_avg else ed_a
+
+    return pairs, overall_winner, fair_post_winner, matched_names, extra_editions
 
 
 def compute_edition_comparison(
@@ -392,8 +422,12 @@ def compute_edition_comparison(
             )
         )
 
-    naive_best = max(naive_rows, key=lambda r: r.mean_post)
-    naive_winner = naive_best.textbook_edition
+    # Unified primary metric: mean_gain for both Naive and FairMatch.
+    # Also track mean_post separately for same-metric Simpson's paradox check.
+    naive_best_gain = max(naive_rows, key=lambda r: r.mean_gain)
+    naive_winner = naive_best_gain.textbook_edition
+    naive_best_post = max(naive_rows, key=lambda r: r.mean_post)
+    naive_post_winner = naive_best_post.textbook_edition
 
     naive_warnings_ru: list[str] = []
     naive_warnings_kz: list[str] = []
@@ -420,8 +454,25 @@ def compute_edition_comparison(
         naive_warnings_ru.append("У классов различается количество фактически проведённых часов по теме.")
         naive_warnings_kz.append("Сыныптарда тақырып бойынша өткізілген нақты сағат саны әртүрлі.")
 
-    # 2. FairMatch pairs
-    pairs, fair_winner, matched_names = _compute_pairs_and_winner(g_df, class_metrics, baseline_tol)
+    # 2. FairMatch pairs (strict 1-to-1 greedy matching)
+    pairs, fair_winner, fair_post_winner, matched_names, extra_editions = _compute_pairs_and_winner(
+        g_df, class_metrics, baseline_tol
+    )
+
+    editions_warning_ru: str | None = None
+    editions_warning_kz: str | None = None
+    if extra_editions:
+        sorted_eds = sorted(g_df["textbook_edition"].unique().tolist())
+        compared_str = f"{sorted_eds[0]} vs {sorted_eds[1]}"
+        skipped_str = ", ".join(extra_editions)
+        editions_warning_ru = (
+            f"Обнаружено {len(sorted_eds)} издания(ий): парный FairMatch сравнивает первые два ({compared_str}); "
+            f"не включены в парное сравнение: {skipped_str}."
+        )
+        editions_warning_kz = (
+            f"{len(sorted_eds)} басылым табылды: жұптық FairMatch алғашқы екеуін ({compared_str}) салыстырады; "
+            f"жұптық салыстыруға кірмегендер: {skipped_str}."
+        )
 
     # 3. Isolated classes with explicit methodological reasons
     isolated_classes: list[IsolatedClass] = []
@@ -533,23 +584,29 @@ def compute_edition_comparison(
         overall_light = "red"
 
     all_editions = set(g_df["textbook_edition"].unique().tolist())
-    simpson_reversal = (
+    post_score_reversal = (
+        fair_post_winner in all_editions
+        and naive_post_winner in all_editions
+        and fair_post_winner != naive_post_winner
+    )
+    gain_reversal = (
         fair_winner in all_editions
         and naive_winner in all_editions
         and fair_winner != naive_winner
     )
+    simpson_reversal = post_score_reversal or gain_reversal
 
     # 5. Leave-One-Class-Out (LOCO) Stress Test
     loco_rows: list[LocoStressRow] = []
     for m in class_metrics:
         sub_df = g_df[g_df["class_name"] != m.class_name]
         sub_metrics = _build_class_metrics(sub_df, threshold=threshold)
-        sub_naive = (
-            sub_df.groupby("textbook_edition")["post_score"].mean().idxmax()
-            if not sub_df.empty
-            else "N/A"
-        )
-        sub_pairs, sub_fair_winner, _ = _compute_pairs_and_winner(sub_df, sub_metrics, baseline_tol)
+        if not sub_df.empty:
+            sub_gains = (sub_df["post_score"] - sub_df["pre_score"]).groupby(sub_df["textbook_edition"]).mean()
+            sub_naive = sub_gains.idxmax()
+        else:
+            sub_naive = "N/A"
+        sub_pairs, sub_fair_winner, _, _, _ = _compute_pairs_and_winner(sub_df, sub_metrics, baseline_tol)
         if sub_pairs:
             main_p = sub_pairs[0]
             diff_g = main_p.diff_gain
@@ -597,12 +654,18 @@ def compute_edition_comparison(
         threshold=threshold,
         naive_comparison=naive_rows,
         naive_winner=naive_winner,
+        naive_post_winner=naive_post_winner,
         naive_warnings_ru=naive_warnings_ru,
         naive_warnings_kz=naive_warnings_kz,
         class_metrics=class_metrics,
         fair_match_pairs=pairs,
         fair_match_winner=fair_winner,
+        fair_match_post_winner=fair_post_winner,
+        post_score_reversal_detected=post_score_reversal,
         simpson_reversal_detected=simpson_reversal,
+        independent_classes_count=len(matched_names),
+        editions_warning_ru=editions_warning_ru,
+        editions_warning_kz=editions_warning_kz,
         isolated_classes=isolated_classes,
         language_strata=language_strata,
         overall_traffic_light=overall_light,

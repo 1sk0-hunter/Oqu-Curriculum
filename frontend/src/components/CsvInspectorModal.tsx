@@ -175,6 +175,12 @@ export function CsvInspectorModal({
           </div>
         </div>
 
+        <div className="border-b border-slate-100 bg-brand-50/40 px-6 py-2 text-xs font-medium text-slate-600">
+          {isKz
+            ? "Құпиялылық: тек дербес дерексіз оқушы ID-лерін (мысалы, S001) жүктеңіз — ТАӘ, ЖСН және басқа жеке деректерсіз."
+            : "Конфиденциальность: загружайте только обезличенные ID учеников (например, S001) — без ФИО, ИИН и персональных данных."}
+        </div>
+
         {errorMsg && (
           <div className="mx-6 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-800">
             {errorMsg}

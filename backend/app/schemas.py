@@ -165,12 +165,18 @@ class CompareEditionsResponse(BaseModel):
     threshold: float
     naive_comparison: list[NaiveEditionSummary]
     naive_winner: str
+    naive_post_winner: str
     naive_warnings_ru: list[str]
     naive_warnings_kz: list[str]
     class_metrics: list[ClassComparisonMetric]
     fair_match_pairs: list[FairMatchPair]
     fair_match_winner: Optional[str]
+    fair_match_post_winner: Optional[str]
+    post_score_reversal_detected: bool
     simpson_reversal_detected: bool
+    independent_classes_count: int
+    editions_warning_ru: Optional[str] = None
+    editions_warning_kz: Optional[str] = None
     isolated_classes: list[IsolatedClass]
     language_strata: list[LanguageStratumTrust]
     overall_traffic_light: TrafficLight
@@ -224,6 +230,18 @@ class BorderlineStudent(BaseModel):
     post_after: float
 
 
+class ScenarioSensitivity(BaseModel):
+    alpha_low: float
+    mastery_low: float
+    students_low: int
+    alpha_base: float
+    mastery_base: float
+    students_base: int
+    alpha_high: float
+    mastery_high: float
+    students_high: int
+
+
 class RebalanceResponse(BaseModel):
     total_hours_before: int
     total_hours_after: int
@@ -236,6 +254,7 @@ class RebalanceResponse(BaseModel):
     target_class_projections: list[ClassProjectionRow]
     borderline_students: list[BorderlineStudent] = Field(default_factory=list)
     deep_gap_count: int = 0
+    sensitivity: Optional[ScenarioSensitivity] = None
     disclaimer_ru: str
     disclaimer_kz: str
 

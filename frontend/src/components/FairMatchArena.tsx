@@ -87,8 +87,11 @@ export function FairMatchArena({
   });
 
   const mainPair = comparison.fair_match_pairs[0];
-  const naiveWinnerLabel = formatEdition(comparison.naive_winner, uiLang);
+  const naivePostWinnerLabel = formatEdition(comparison.naive_post_winner, uiLang);
   const fairWinnerLabel = formatEdition(comparison.fair_match_winner, uiLang);
+  const fairPostWinnerLabel = formatEdition(comparison.fair_match_post_winner, uiLang);
+  const naiveEd1 = comparison.naive_comparison[0];
+  const naiveEd2 = comparison.naive_comparison[1];
   const sortedEditions = Array.from(
     new Set(comparison.class_metrics.map((c) => c.textbook_edition))
   ).sort();
@@ -163,8 +166,8 @@ export function FairMatchArena({
               <div>
                 <h3 className="text-base font-bold">
                   {isKz
-                    ? `Әдіснамалық қате: шикі орташа бойынша ${naiveWinnerLabel} алда көрінеді!`
-                    : `Методологическая ловушка: по сырому среднему кажется, что ${naiveWinnerLabel} лучше!`}
+                    ? `Әдіснамалық қате: шикі орташа қорытынды балл бойынша ${naivePostWinnerLabel} алда көрінеді!`
+                    : `Методологическая ловушка: по сырому итоговому баллу кажется, что ${naivePostWinnerLabel} лучше!`}
                 </h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-rose-900">
                   {(isKz ? comparison.naive_warnings_kz : comparison.naive_warnings_ru).map(
@@ -267,8 +270,15 @@ export function FairMatchArena({
         </div>
       ) : (
         <div className="mt-5 space-y-5">
-          {/* Simpson Reversal Banner + Inline Naive->FairMatch Contrast */}
-          {comparison.simpson_reversal_detected && mainPair && (
+          {(comparison.editions_warning_ru || comparison.editions_warning_kz) && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <span>{isKz ? comparison.editions_warning_kz : comparison.editions_warning_ru}</span>
+            </div>
+          )}
+
+          {/* Same-Metric Simpson Reversal Banner */}
+          {comparison.post_score_reversal_detected && mainPair && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-start gap-3">
@@ -276,23 +286,23 @@ export function FairMatchArena({
                   <div>
                     <h3 className="text-base font-extrabold text-emerald-950">
                       {isKz
-                        ? `Қорытынды кері бұрылды (Симпсон парадоксы): FairMatch-те ${fairWinnerLabel} жеңді!`
-                        : `Переворот вывода (Парадокс Симпсона): в FairMatch побеждает ${fairWinnerLabel}!`}
+                        ? `Бір метрикадағы қорытынды бұрылысы (Симпсон парадоксы): FairMatch-те ${fairPostWinnerLabel} жоғары!`
+                        : `Переворот вывода на одной метрике (Парадокс Симпсона): в FairMatch выше ${fairPostWinnerLabel}!`}
                     </h3>
                     <p className="mt-1 text-sm text-emerald-900">
                       {isKz
-                        ? `${mainPair.edition_1_class.class_name} және ${mainPair.edition_2_class.class_name} сыныптарын бірдей жағдайда салыстырғанда ${fairWinnerLabel} +${Math.abs(mainPair.diff_gain)} балл артық өсім берді.`
-                        : `При честном сравнении сопоставимых классов ${mainPair.edition_1_class.class_name} и ${mainPair.edition_2_class.class_name} (${mainPair.language}, ${formatHours(mainPair.edition_1_class.actual_hours, uiLang)}) ${fairWinnerLabel} даёт на +${Math.abs(mainPair.diff_gain)} б. больше прироста.`}
+                        ? `Қорытынды балл бойынша шикі деректе ${naivePostWinnerLabel} алда болғанымен (${naiveEd1?.mean_post ?? "—"} vs ${naiveEd2?.mean_post ?? "—"}), ${mainPair.edition_1_class.class_name} пен ${mainPair.edition_2_class.class_name} 1-ге-1 жұбында ${fairWinnerLabel} қорытынды баллда да (${mainPair.edition_2_class.mean_post} vs ${mainPair.edition_1_class.mean_post}), өсімде де (+${Math.abs(mainPair.diff_gain)} б.) жоғары.`
+                        : `По среднему итогу в сырых данных выше ${naivePostWinnerLabel} (${naiveEd1?.mean_post ?? "—"} vs ${naiveEd2?.mean_post ?? "—"}), но в паре 1-к-1 ${mainPair.edition_1_class.class_name} vs ${mainPair.edition_2_class.class_name} (${mainPair.language}, ${formatHours(mainPair.edition_1_class.actual_hours, uiLang)}) выше ${fairWinnerLabel}: и по итогу (${mainPair.edition_2_class.mean_post} vs ${mainPair.edition_1_class.mean_post}), и по приросту Δ (+${Math.abs(mainPair.diff_gain)} б.).`}
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                   <span className="num-tabular whitespace-nowrap rounded-lg bg-rose-100/90 px-2.5 py-1.5 text-rose-900">
-                    {isKz ? "Шикі орташа:" : "Наивный Excel:"} {naiveWinnerLabel} ❌
+                    {isKz ? "Шикі итог:" : "Сырой итог:"} {naivePostWinnerLabel} ({naiveEd1?.mean_post} vs {naiveEd2?.mean_post})
                   </span>
                   <span className="text-emerald-700">→</span>
                   <span className="num-tabular whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-emerald-900 ring-1 ring-emerald-300">
-                    FairMatch: {fairWinnerLabel} (+{Math.abs(mainPair.diff_gain)} б.) ✅
+                    FairMatch: {fairPostWinnerLabel} ({mainPair.edition_2_class.mean_post} vs {mainPair.edition_1_class.mean_post})
                   </span>
                 </div>
               </div>
@@ -308,9 +318,13 @@ export function FairMatchArena({
                     <div className="flex items-center gap-2">
                       <Scale className="h-4 w-4 shrink-0 text-brand-700" />
                       <span className="text-sm font-bold text-ink">
-                        {isKz ? "Салыстырмалы жұп:" : "Сопоставимая пара:"}{" "}
+                        {isKz ? "1-ге-1 жұп:" : "Пара 1-к-1:"}{" "}
                         <span className="num-tabular text-brand-800">
                           {mainPair.edition_1_class.class_name} vs {mainPair.edition_2_class.class_name}
+                        </span>
+                        <span className="ml-2 text-xs font-medium text-slate-500">
+                          ({comparison.independent_classes_count}{" "}
+                          {isKz ? "тәуелсіз сынып" : "независимых класса"})
                         </span>
                       </span>
                     </div>
@@ -335,7 +349,7 @@ export function FairMatchArena({
                             </span>
                             {isWinner && (
                               <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">
-                                {isKz ? "ЖЕҢІМПАЗ" : "ЛИДЕР"}
+                                {isKz ? "Жұпта жоғары" : "Выше в паре"}
                               </span>
                             )}
                           </div>

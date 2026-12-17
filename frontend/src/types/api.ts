@@ -172,12 +172,18 @@ export interface CompareEditionsResponse {
   threshold: number;
   naive_comparison: NaiveEditionSummary[];
   naive_winner: string;
+  naive_post_winner: string;
   naive_warnings_ru: string[];
   naive_warnings_kz: string[];
   class_metrics: ClassComparisonMetric[];
   fair_match_pairs: FairMatchPair[];
   fair_match_winner: string | null;
+  fair_match_post_winner: string | null;
+  post_score_reversal_detected: boolean;
   simpson_reversal_detected: boolean;
+  independent_classes_count: number;
+  editions_warning_ru: string | null;
+  editions_warning_kz: string | null;
   isolated_classes: IsolatedClass[];
   language_strata: LanguageStratumTrust[];
   overall_traffic_light: TrafficLight;
@@ -223,6 +229,18 @@ export interface BorderlineStudent {
   post_after: number;
 }
 
+export interface ScenarioSensitivity {
+  alpha_low: number;
+  mastery_low: number;
+  students_low: number;
+  alpha_base: number;
+  mastery_base: number;
+  students_base: number;
+  alpha_high: number;
+  mastery_high: number;
+  students_high: number;
+}
+
 export interface RebalanceResponse {
   total_hours_before: number;
   total_hours_after: number;
@@ -235,6 +253,7 @@ export interface RebalanceResponse {
   target_class_projections: ClassProjectionRow[];
   borderline_students: BorderlineStudent[];
   deep_gap_count: number;
+  sensitivity: ScenarioSensitivity | null;
   disclaimer_ru: string;
   disclaimer_kz: string;
 }

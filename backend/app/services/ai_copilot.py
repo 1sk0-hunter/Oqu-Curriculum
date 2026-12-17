@@ -293,9 +293,17 @@ def _extract_verified_numbers(
         "donor_hours_after": donor_row.hours_after,
         "total_hours_before": rebalance.total_hours_before,
         "total_hours_after": rebalance.total_hours_after,
+        "sensitivity_mastery_low": rebalance.sensitivity.mastery_low if rebalance.sensitivity else target_row.mastery_after,
+        "sensitivity_mastery_high": rebalance.sensitivity.mastery_high if rebalance.sensitivity else target_row.mastery_after,
+        "sensitivity_students_low": rebalance.sensitivity.students_low if rebalance.sensitivity else target_row.students_gained,
+        "sensitivity_students_high": rebalance.sensitivity.students_high if rebalance.sensitivity else target_row.students_gained,
         "naive_winner": comparison.naive_winner,
+        "naive_post_winner": comparison.naive_post_winner,
         "fair_match_winner": comparison.fair_match_winner,
+        "fair_match_post_winner": comparison.fair_match_post_winner,
+        "post_score_reversal": comparison.post_score_reversal_detected,
         "simpson_reversal": comparison.simpson_reversal_detected,
+        "independent_classes_count": comparison.independent_classes_count,
         "pair_count": len(comparison.fair_match_pairs),
         "pair_id": pair.pair_id if pair else None,
         "pair_language": pair.language if pair else None,
@@ -398,6 +406,7 @@ def _offline_methodologist_pack(
 ) -> MethodologistPackResponse:
     delta_h = abs(int(v["target_hours_after"]) - int(v["target_hours_before"])) or 1
     naive_label = _format_edition(v.get("naive_winner"), lang)
+    naive_post_label = _format_edition(v.get("naive_post_winner"), lang)
     fair_label = _format_edition(v.get("fair_match_winner"), lang)
     ed1_label = _format_edition(v.get("pair_ed1_name"), lang)
     ed2_label = _format_edition(v.get("pair_ed2_name"), lang)
@@ -469,12 +478,12 @@ def _offline_methodologist_pack(
     if lang == "kz":
         if v["pair_id"]:
             lead_kz = (
-                f"Шикі орташа бойынша {naive_label} алда көрінгенімен (Симпсон парадоксы), "
-                if v["simpson_reversal"]
-                else f"Шикі орташа да, FairMatch те {fair_label} артықшылығын растайды: "
+                f"Орташа қорытынды балл бойынша шикі деректерде {naive_post_label} жоғары көрінгенімен (Симпсон парадоксы), "
+                if v.get("post_score_reversal")
+                else f"Өсім метрикасы (Δ) бойынша шикі деректер де, FairMatch те {fair_label} артықшылығын көрсетеді: "
             )
             fairmatch_text = (
-                f"{lead_kz}FairMatch салыстыруында ({v['pair_ed1_class']} [{ed1_label}, кіріс {v['pair_ed1_pre']}] vs "
+                f"{lead_kz}FairMatch 1-ге-1 жұбында ({v['pair_ed1_class']} [{ed1_label}, кіріс {v['pair_ed1_pre']}] vs "
                 f"{v['pair_ed2_class']} [{ed2_label}, кіріс {v['pair_ed2_pre']}], {v['pair_language']}, {hours_note_kz}) "
                 f"{fair_label} +{abs_diff} балл артық өсім көрсетті (+{win_gain} қарсы +{lose_gain}, "
                 f"95% СА: [{v['pair_ci_low']} .. {v['pair_ci_high']}]).{single_pair_caveat_kz} {small_note_kz}"
@@ -488,8 +497,8 @@ def _offline_methodologist_pack(
             generated_at=generated_at,
             normative_header=(
                 "ҚР Оқу-ағарту министрінің 16.09.2022 ж. № 399 бұйрығы (тіркеу № 29767, 52-қосымша — 5-сынып математика ҮОБ, "
-                "аптасына 5 сағ / жылына 170 сағ) және «Орта білім беру ұйымдары білім алушыларының білім жетістіктерін "
-                "мониторингілеу (ББЖМ) нәтижелерін кешенді талдау» 2024 ж. талдамалық есебі негізінде"
+                "аптасына 5 сағ / жылына 170 сағ) және ҚР ОАМ / А. Байтұрсынұлы атындағы «Талдау» ҰБТЗО «Орта білім беру "
+                "ұйымдары білім алушыларының білім жетістіктерін мониторингілеу (ББЖМ) нәтижелерін кешенді талдау», 2024 ж. есебі негізінде"
             ),
             memo_title=f"Педкеңеске арналған талдамалық жазба: {v['target_goal']} мақсаты бойынша КТЖ түзету",
             memo_summary=(
@@ -506,9 +515,10 @@ def _offline_methodologist_pack(
             fairmatch_verdict=fairmatch_text,
             ktp_decision=(
                 f"Шешім (МЖМБС сақталған): {v['donor_goal']} тақырыбынан {delta_h} сағат ({v['donor_hours_before']} → {v['donor_hours_after']} сағ; "
-                f"болжамды сақталу {v['donor_mastery_after']}%) {v['target_goal']} мақсатына берілсін ({v['target_hours_before']} → {v['target_hours_after']} сағ). "
+                f"сценарийлік сақталу {v['donor_mastery_after']}%) {v['target_goal']} мақсатына берілсін ({v['target_hours_before']} → {v['target_hours_after']} сағ). "
                 f"Жалпы бөлім бюджеті өзгеріссіз: {v['total_hours_before']} сағ = {v['total_hours_after']} сағ. "
-                f"{v['target_goal']} бойынша болжамды меңгеру: {v['target_mastery_before']}% → {v['target_mastery_after']}% (+{v['target_students_gained']} оқушы)."
+                f"{v['target_goal']} бойынша сценарийлік модель бағасы (α=0.75): {v['target_mastery_before']}% → {v['target_mastery_after']}% "
+                f"(+{v['target_students_gained']} оқушы; α=0.50..1.00 ауқымы: {v['sensitivity_mastery_low']}%..{v['sensitivity_mastery_high']}%)."
             ),
             lesson_title=f"45 минуттық қайталау сабағының жоспары ({v['target_goal']})",
             lesson_goal=f"{v['target_title_kz']} (ББЖМ-2024: A → B → C деңгейлері және оқу сауаттылығымен байланыс)",
@@ -519,14 +529,14 @@ def _offline_methodologist_pack(
     # Russian dynamic template
     if v["pair_id"]:
         lead_ru = (
-            f"Хотя на сырых средних лидирует {naive_label} (эффект парадокса Симпсона), в режиме FairMatch "
-            if v["simpson_reversal"]
-            else f"И сырые данные, и FairMatch указывают на преимущество «{fair_label}»: "
+            f"По среднему итоговому баллу на сырых данных лидирует {naive_post_label} (эффект парадокса Симпсона), но по единой метрике прироста (Δ) и в паре FairMatch "
+            if v.get("post_score_reversal")
+            else f"По единой метрике прироста (Δ) и сырые данные, и FairMatch указывают на преимущество «{fair_label}»: "
         )
         fairmatch_text_ru = (
-            f"{lead_ru}(сопоставимая пара {v['pair_ed1_class']} [{ed1_label}, вход {v['pair_ed1_pre']}] vs "
+            f"{lead_ru}(пара 1-к-1 {v['pair_ed1_class']} [{ed1_label}, вход {v['pair_ed1_pre']}] vs "
             f"{v['pair_ed2_class']} [{ed2_label}, вход {v['pair_ed2_pre']}], язык {v['pair_language']}, {hours_note_ru}) "
-            f"побеждает {fair_label}: прирост +{win_gain} против +{lose_gain} б. "
+            f"выше {fair_label}: прирост +{win_gain} против +{lose_gain} б. "
             f"(разница +{abs_diff} б., 95% ДИ [{v['pair_ci_low']} .. {v['pair_ci_high']}]).{single_pair_caveat_ru} {small_note_ru}"
         )
     else:
@@ -538,8 +548,8 @@ def _offline_methodologist_pack(
         generated_at=generated_at,
         normative_header=(
             "На основании Приказа Министра просвещения РК от 16.09.2022 № 399 (рег. № 29767, Приложение 52 — ТУП по математике "
-            "для 5–6 классов, 5 ч/нед, 170 ч/год) и Аналитического отчёта «Комплексный анализ результатов МОДО организаций "
-            "среднего образования», 2024 г. (ППЗ, уровни A/B/C, разрез ҚАЗ/РУС)"
+            "для 5–6 классов, 5 ч/нед, 170 ч/год) и Аналитического отчёта МП РК / НЦОИ «Талдау» им. А. Байтурсынова "
+            "«Комплексный анализ результатов МОДО организаций среднего образования», 2024 г. (ППЗ, уровни A/B/C, разрез ҚАЗ/РУС)"
         ),
         memo_title=f"Аналитическая записка методиста к педсовету: корректировка КТП по цели {v['target_goal']}",
         memo_summary=(
@@ -556,10 +566,11 @@ def _offline_methodologist_pack(
         fairmatch_verdict=fairmatch_text_ru,
         ktp_decision=(
             f"Управленческое решение (баланс ГОСО сохранён): перенести {_format_hours_ru(delta_h)} повторения с темы-донора {v['donor_goal']} "
-            f"({v['donor_hours_before']} ч → {v['donor_hours_after']} ч; прогноз удержания {v['donor_mastery_after']}%) на цель "
+            f"({v['donor_hours_before']} ч → {v['donor_hours_after']} ч; сценарное удержание {v['donor_mastery_after']}%) на цель "
             f"{v['target_goal']} ({v['target_hours_before']} ч → {v['target_hours_after']} ч). Суммарный бюджет часов повторения неизменен: "
-            f"{v['total_hours_before']} ч = {v['total_hours_after']} ч. Прогноз освоения {v['target_goal']}: "
-            f"{v['target_mastery_before']}% → {v['target_mastery_after']}% (+{v['target_students_gained']} уч.)."
+            f"{v['total_hours_before']} ч = {v['total_hours_after']} ч. Сценарная оценка модели по {v['target_goal']} (α=0.75): "
+            f"{v['target_mastery_before']}% → {v['target_mastery_after']}% (+{v['target_students_gained']} уч.; "
+            f"диапазон чувствительности α=0.50..1.00: {v['sensitivity_mastery_low']}%..{v['sensitivity_mastery_high']}%)."
         ),
         lesson_title=f"Поминутный план перенесённого 45-минутного урока повторения ({v['target_goal']})",
         lesson_goal=f"{v['target_title_ru']} (переход Уровень A → B → C по МОДО-2024 и связка с читательской грамотностью)",
@@ -586,7 +597,13 @@ def _passes_numeric_guard(pack: _LlmMethodologistPack, v: dict) -> bool:
         f"{v['target_mastery_before']}",
         f"{v['target_mastery_after']}",
     ]
-    return all(tok in combined for tok in required_tokens) and len(pack.lesson_stages) >= 3
+    no_raw_keys = ("is_synthetic_demo" not in combined) and ("pair_count" not in combined)
+    return (
+        all(tok in combined for tok in required_tokens)
+        and str(v["target_goal"]) in pack.memo_summary
+        and no_raw_keys
+        and len(pack.lesson_stages) >= 3
+    )
 
 
 async def generate_methodologist_pack(
@@ -612,6 +629,9 @@ async def generate_methodologist_pack(
         f"Write an official analytical memo for the pedagogical council and a 4-stage 45-minute remedial lesson plan "
         f"STRICTLY in {lang_name}.\n"
         f"CRITICAL RULE: Do NOT invent or alter ANY number. Use ONLY the exact verified JSON numbers below. "
+        f"Always mention the target_goal code in memo_summary. Never output raw JSON field names (such as is_synthetic_demo or pair_count) in prose. "
+        f"Describe the hours forecast strictly as a scenario model (α=0.75, sensitivity range α=0.50..1.00), NOT a guarantee. "
+        f"When comparing editions, use the unified gain metric (Δ) and mention post-score Simpson's paradox only if post_score_reversal is true. "
         f"If is_synthetic_demo is true, explicitly note that data are synthetic demo data. "
         f"If pair_count == 1, note that 1 class per edition does not separate textbook effect from teacher/class effect.\n"
         f"Cite RK Order #399 (16.09.2022, reg #29767, Appendix 52, 5h/week, 170h/year) and MODO-2024 Analytical Report (levels A/B/C).\n\n"

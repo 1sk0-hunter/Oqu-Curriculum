@@ -184,8 +184,8 @@ export function KtpRebalancer({
                 </span>
                 <p className="mt-0.5 text-sm text-slate-700">
                   {isKz
-                    ? `Есептік бағдар (кепілдік емес): меңгеру үлесі ${targetRow.mastery_before}% → ~${targetRow.mastery_after}% (шекаралық аймақтағы шамамен +${targetRow.students_gained} оқушыға көмек).`
-                    : `Расчётный ориентир (не гарантия): доля освоивших вырастет с ${targetRow.mastery_before}% до ~${targetRow.mastery_after}% (помощь для ~${targetRow.students_gained} учеников из пограничной зоны).`}
+                    ? `Сценарий (нақты нәтиже кепілдігі емес): есептік меңгеру ${targetRow.mastery_before}% → ~${targetRow.mastery_after}% (модель бойынша шектен қосымша +${targetRow.students_gained} оқушы өтуі ықтимал).`
+                    : `Сценарий, не гарантированный результат: расчётная доля освоивших меняется с ${targetRow.mastery_before}% до ~${targetRow.mastery_after}% (по оценке модели, порог пройдут дополнительно +${targetRow.students_gained} уч.).`}
                 </p>
                 {rebalance.sensitivity && (
                   <p className="num-tabular mt-1 text-xs font-medium text-slate-600">

@@ -162,9 +162,13 @@ export function HeaderBar({
 
           <div className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 md:flex">
             <span className="whitespace-nowrap">
-              {isKz
-                ? "Мектеп әдіскері мен мұғалімге арналған көмекші"
-                : "Рабочий инструмент методиста и учителя"}
+              {datasetSource === "synthetic_modo_5grade.csv"
+                ? isKz
+                  ? "Әдіскер мен мұғалімге арналған прототип (демо-деректер)"
+                  : "Прототип для методиста и учителя (демо-набор)"
+                : isKz
+                ? "Жүктелген мектеп деректерін талдау"
+                : "Анализ загруженных данных школы"}
             </span>
           </div>
         </div>

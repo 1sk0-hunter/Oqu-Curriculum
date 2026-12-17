@@ -64,15 +64,15 @@ export function App() {
   const loadMainData = useCallback(async () => {
     try {
       setError(null);
+      const ov = await fetchOverview(debouncedThreshold);
       const rebalancePayload = customAllocations
         ? { custom_allocations: customAllocations, threshold: debouncedThreshold }
         : {
-            donor_goal: "5.1.2.17",
-            target_goal: "5.1.2.16",
+            donor_goal: ov.recommended_donor_goal,
+            target_goal: ov.recommended_target_goal,
             hours_delta: isOptimized ? 1 : 0,
             threshold: debouncedThreshold,
           };
-      const ov = await fetchOverview(debouncedThreshold);
       const cmp = await fetchCompareEditions(
         selectedGoal,
         5.0,
@@ -127,8 +127,8 @@ export function App() {
       setCustomAllocations(null);
       setMemoPack(null);
       const reb = await postRebalance({
-        donor_goal: "5.1.2.17",
-        target_goal: "5.1.2.16",
+        donor_goal: overview?.recommended_donor_goal,
+        target_goal: overview?.recommended_target_goal,
         hours_delta: 1,
         threshold: debouncedThreshold,
       });
@@ -145,8 +145,8 @@ export function App() {
       setCustomAllocations(null);
       setMemoPack(null);
       const reb = await postRebalance({
-        donor_goal: "5.1.2.17",
-        target_goal: "5.1.2.16",
+        donor_goal: overview?.recommended_donor_goal,
+        target_goal: overview?.recommended_target_goal,
         hours_delta: 0,
         threshold: debouncedThreshold,
       });
@@ -165,17 +165,19 @@ export function App() {
     }
 
     if (delta > 0) {
+      const recDonor = overview?.recommended_donor_goal ?? rebalance.donor_goal;
       const candidates = rebalance.goals_plan
         .filter((g) => g.goal_code !== goalCode && g.hours_after > 0)
-        .sort((a, b) => (a.goal_code === "5.1.2.17" ? -1 : b.hours_after - a.hours_after));
+        .sort((a, b) => (a.goal_code === recDonor ? -1 : b.hours_after - a.hours_after));
       if (candidates.length === 0) return;
       allocations[goalCode] += 1;
       allocations[candidates[0].goal_code] -= 1;
     } else {
       if (allocations[goalCode] <= 0) return;
+      const recTarget = overview?.recommended_target_goal ?? rebalance.target_goal;
       const receiver =
-        goalCode !== "5.1.2.16" && allocations["5.1.2.16"] !== undefined
-          ? "5.1.2.16"
+        goalCode !== recTarget && allocations[recTarget] !== undefined
+          ? recTarget
           : rebalance.goals_plan.find((g) => g.goal_code !== goalCode)?.goal_code;
       if (!receiver) return;
       allocations[goalCode] -= 1;

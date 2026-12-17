@@ -57,6 +57,8 @@ export interface OverviewResponse {
   subject_kz: string;
   weekly_hours_grade5: number;
   annual_hours_grade5: number;
+  recommended_target_goal: string;
+  recommended_donor_goal: string;
   normative_sources: {
     curriculum_order: {
       title_ru: string;

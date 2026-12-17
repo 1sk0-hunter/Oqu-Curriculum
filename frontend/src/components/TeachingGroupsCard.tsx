@@ -17,7 +17,7 @@ export function TeachingGroupsCard({
   onSelectClass,
 }: TeachingGroupsCardProps) {
   const isKz = uiLang === "kz";
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>("borderline");
 
   const styleByKey = {
     foundation: {

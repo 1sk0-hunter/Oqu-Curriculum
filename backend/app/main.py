@@ -141,18 +141,20 @@ async def post_methodologist_pack(req: MethodologistPackRequest) -> Methodologis
             source_name=store.active_source_name,
             threshold=req.threshold,
         )
+        eff_target = req.target_goal or overview.recommended_target_goal
+        eff_donor = req.donor_goal or overview.recommended_donor_goal
         comparison = compute_edition_comparison(
             df=store.active_df,
             meta=store.tup_meta,
-            goal_code=req.target_goal,
+            goal_code=eff_target,
             baseline_tol=req.baseline_tol,
             threshold=req.threshold,
         )
         rebalance = compute_rebalance(
             df=store.active_df,
             meta=store.tup_meta,
-            donor_goal=req.donor_goal,
-            target_goal=req.target_goal,
+            donor_goal=eff_donor,
+            target_goal=eff_target,
             hours_delta=req.hours_delta,
             custom_allocations=req.custom_allocations,
             threshold=req.threshold,

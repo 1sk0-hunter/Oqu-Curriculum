@@ -52,9 +52,11 @@ export function GoalRadarGrid({
   const byCode = Object.fromEntries(overview.goals.map((g) => [g.goal_code, g]));
 
   const lowestGoal =
-    [...overview.goals].sort((a, b) => a.mastery_rate - b.mastery_rate)[0] ?? overview.goals[0];
+    byCode[overview.recommended_target_goal] ??
+    [...overview.goals].sort((a, b) => a.mastery_rate - b.mastery_rate)[0] ??
+    overview.goals[0];
   const donorGoal =
-    byCode["5.1.2.17"] ??
+    byCode[overview.recommended_donor_goal] ??
     [...overview.goals].sort((a, b) => b.mastery_rate - a.mastery_rate)[0];
 
   const lowestCardClasses =

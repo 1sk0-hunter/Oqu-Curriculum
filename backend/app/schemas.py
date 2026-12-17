@@ -65,6 +65,8 @@ class OverviewResponse(BaseModel):
     subject_kz: str
     weekly_hours_grade5: int
     annual_hours_grade5: int
+    recommended_target_goal: str
+    recommended_donor_goal: str
     normative_sources: NormativeSources
     goals: list[GoalSummary]
 
@@ -189,8 +191,8 @@ class CompareEditionsResponse(BaseModel):
 
 
 class RebalanceRequest(BaseModel):
-    donor_goal: Optional[str] = "5.1.2.17"
-    target_goal: Optional[str] = "5.1.2.16"
+    donor_goal: Optional[str] = None
+    target_goal: Optional[str] = None
     hours_delta: StrictInt = Field(default=1, ge=0, le=5)
     custom_allocations: Optional[dict[str, StrictInt]] = None
     threshold: float = Field(default=60.0, ge=40.0, le=85.0)
@@ -299,8 +301,8 @@ class LessonStage(BaseModel):
 
 class MethodologistPackRequest(BaseModel):
     lang: LangCode = "ru"
-    donor_goal: str = "5.1.2.17"
-    target_goal: str = "5.1.2.16"
+    donor_goal: Optional[str] = None
+    target_goal: Optional[str] = None
     hours_delta: StrictInt = Field(default=1, ge=0, le=5)
     custom_allocations: Optional[dict[str, StrictInt]] = None
     threshold: float = Field(default=60.0, ge=40.0, le=85.0)

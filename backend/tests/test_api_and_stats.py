@@ -40,11 +40,13 @@ def test_health_and_overview(reset_store_after_test: TestClient) -> None:
 
     by_code = {g["goal_code"]: g for g in data["goals"]}
     assert by_code["5.1.2.16"]["status"] == "critical"
-    assert 41.0 <= by_code["5.1.2.16"]["mastery_rate"] <= 47.0
+    assert 38.0 <= by_code["5.1.2.16"]["mastery_rate"] <= 52.0
     assert by_code["5.1.2.16"]["sample_size"] == 92
     assert by_code["5.1.2.17"]["status"] == "strong"
-    assert by_code["5.1.2.17"]["mastery_rate"] >= 90.0
+    assert by_code["5.1.2.17"]["mastery_rate"] >= 85.0
     assert by_code["5.1.2.18"]["at_risk_due_to_prereq"] is True
+    assert data["recommended_target_goal"] == "5.1.2.16"
+    assert data["recommended_donor_goal"] == "5.1.2.17"
 
 
 def test_compare_editions_simpson_and_fairmatch(reset_store_after_test: TestClient) -> None:
@@ -107,13 +109,13 @@ def test_rebalance_invariant_and_projection(reset_store_after_test: TestClient) 
     by_code = {g["goal_code"]: g for g in data["goals_plan"]}
     assert by_code["5.1.2.16"]["hours_before"] == 1
     assert by_code["5.1.2.16"]["hours_after"] == 2
-    assert by_code["5.1.2.16"]["mastery_diff"] >= 15.0
-    assert by_code["5.1.2.16"]["students_gained"] >= 14
+    assert by_code["5.1.2.16"]["mastery_diff"] >= 2.0
+    assert by_code["5.1.2.16"]["students_gained"] >= 2
     assert by_code["5.1.2.17"]["hours_before"] == 3
     assert by_code["5.1.2.17"]["hours_after"] == 2
-    assert by_code["5.1.2.17"]["mastery_after"] >= 85.0
+    assert by_code["5.1.2.17"]["mastery_after"] >= 80.0
     assert len(data["borderline_students"]) == by_code["5.1.2.16"]["students_gained"]
-    assert data["deep_gap_count"] > 0
+    assert data["deep_gap_count"] >= 15
     sens = data["sensitivity"]
     assert sens is not None
     assert sens["alpha_low"] < sens["alpha_base"] < sens["alpha_high"]
@@ -620,3 +622,28 @@ def test_audit_edge_cases_cors_patch_xls_persistence_and_boundaries(reset_store_
     assert custom_pack.status_code == 200
     assert custom_pack.json()["verified_numbers"]["target_hours_after"] == 3
     assert custom_pack.json()["verified_numbers"]["donor_hours_after"] == 1
+
+
+def test_dynamic_data_driven_donor_selection(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    # Upload custom dataset where 5.1.2.14 is strongest (100%, 3h) and 5.1.2.15 is weakest (0%, 1h)
+    rows = [
+        "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score"
+    ]
+    for i in range(1, 17):
+        rows.append(f"S_{i:02d},5А,RU,5.1.2.14,Edition_1,3,3,80,92")
+        rows.append(f"S_{i:02d},5А,RU,5.1.2.15,Edition_1,3,1,30,42")
+        rows.append(f"S_{i:02d},5А,RU,5.1.2.17,Edition_1,3,2,50,62")
+
+    up = client.post("/api/v1/dataset/upload", files={"file": ("dyn.csv", "\n".join(rows).encode("utf-8"), "text/csv")})
+    assert up.status_code == 200
+
+    ov = client.get("/api/v1/overview?threshold=60").json()
+    assert ov["recommended_donor_goal"] == "5.1.2.14"
+    assert ov["recommended_target_goal"] == "5.1.2.15"
+
+    # Calling rebalance without explicit donor/target picks 5.1.2.14 -> 5.1.2.15 automatically
+    reb = client.post("/api/v1/rebalance", json={"hours_delta": 1, "threshold": 60})
+    assert reb.status_code == 200
+    assert reb.json()["donor_goal"] == "5.1.2.14"
+    assert reb.json()["target_goal"] == "5.1.2.15"

@@ -118,9 +118,15 @@ export function TaskMapperDrawer({ open, onClose, uiLang }: TaskMapperDrawerProp
                       <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
                         {formatLevelBadge(mapped.modo_level, isKz)}
                       </span>
-                      <span className="num-tabular text-xs font-medium text-slate-500">
-                        {isKz ? "Сәйкестік:" : "Точность:"} {Math.round(mapped.confidence * 100)}%
-                      </span>
+                      {mapped.source === "offline_shield" ? (
+                        <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
+                          {isKz ? "Ережелер режимі (ЖИ-сіз)" : "Режим правил (без ИИ)"}
+                        </span>
+                      ) : (
+                        <span className="num-tabular text-xs font-medium text-emerald-700">
+                          Gemini AI • {Math.round(mapped.confidence * 100)}%
+                        </span>
+                      )}
                     </>
                   )}
                 </div>

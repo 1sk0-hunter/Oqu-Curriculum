@@ -165,11 +165,21 @@ export function MethodologistMemo({
           {/* Official Memo */}
           <div className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-5 lg:col-span-6">
             <div className="no-print flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ${
+                  pack.verified_numbers?.is_synthetic_demo
+                    ? "bg-amber-50 text-amber-900 ring-amber-200"
+                    : "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                }`}
+              >
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                {isUiKz
-                  ? "Барлық сандар журналмен сәйкестендірілді"
-                  : "Все цифры сверены с журналом школы"}
+                {pack.verified_numbers?.is_synthetic_demo
+                  ? isUiKz
+                    ? "Демо-кесте бойынша есеп (синтетикалық деректер)"
+                    : "Расчёт по демо-таблице (синтетические данные)"
+                  : isUiKz
+                  ? "Жүктелген файл бойынша есеп"
+                  : "Расчёт по загруженному файлу"}
               </span>
               <span className="num-tabular text-xs text-slate-500">{pack.generated_at}</span>
             </div>

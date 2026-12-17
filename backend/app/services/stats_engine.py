@@ -172,6 +172,19 @@ def compute_overview(
         summary.at_risk_due_to_prereq = has_critical_prereq
         goals_list.append(summary)
 
+    # Data-driven selection of target (lowest mastery) and donor (highest mastery with hour reserve)
+    rec_target = min(goals_list, key=lambda g: (g.mastery_rate, g.goal_code)).goal_code if goals_list else ""
+    donor_candidates = [g for g in goals_list if g.goal_code != rec_target and g.review_hours_plan >= 2 and g.mastery_rate >= 75.0]
+    if not donor_candidates:
+        donor_candidates = [g for g in goals_list if g.goal_code != rec_target and g.review_hours_plan >= 1]
+    rec_donor = (
+        max(donor_candidates, key=lambda g: (g.mastery_rate, g.review_hours_plan)).goal_code
+        if donor_candidates
+        else rec_target
+    )
+    for g in goals_list:
+        g.is_donor_candidate = g.goal_code == rec_donor
+
     classes_summary: list[dict] = []
     for cls_name, c_df in df.groupby("class_name", sort=False):
         n_students = int(c_df["student_id"].nunique())
@@ -197,6 +210,8 @@ def compute_overview(
         subject_kz=meta["subject_kz"],
         weekly_hours_grade5=int(meta["weekly_hours_grade5"]),
         annual_hours_grade5=int(meta["annual_hours_grade5"]),
+        recommended_target_goal=rec_target,
+        recommended_donor_goal=rec_donor,
         normative_sources=NormativeSources(**meta["normative_sources"]),
         goals=goals_list,
     )

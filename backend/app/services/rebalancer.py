@@ -47,11 +47,34 @@ def _simulate_target_for_alpha(
     return mastery_after, gained
 
 
+def _pick_data_driven_pair(
+    df: pd.DataFrame,
+    ordered_codes: list[str],
+    before_hours: dict[str, int],
+    threshold: float,
+) -> tuple[str, str]:
+    mastery_by_code: dict[str, float] = {}
+    for code in ordered_codes:
+        g_df = df[df["goal_code"] == code]
+        mastery_by_code[code] = float((g_df["post_score"] >= threshold).mean() * 100.0) if not g_df.empty else 0.0
+
+    rec_target = min(ordered_codes, key=lambda c: (mastery_by_code[c], c))
+    donor_pool = [c for c in ordered_codes if c != rec_target and before_hours[c] >= 2 and mastery_by_code[c] >= 75.0]
+    if not donor_pool:
+        donor_pool = [c for c in ordered_codes if c != rec_target and before_hours[c] >= 1]
+    rec_donor = (
+        max(donor_pool, key=lambda c: (mastery_by_code[c], before_hours[c]))
+        if donor_pool
+        else rec_target
+    )
+    return rec_donor, rec_target
+
+
 def compute_rebalance(
     df: pd.DataFrame,
     meta: dict,
-    donor_goal: str | None = "5.1.2.17",
-    target_goal: str | None = "5.1.2.16",
+    donor_goal: str | None = None,
+    target_goal: str | None = None,
     hours_delta: int = 1,
     custom_allocations: dict[str, int] | None = None,
     threshold: float = DEFAULT_MASTERY_THRESHOLD,
@@ -66,6 +89,10 @@ def compute_rebalance(
     for code in ordered_codes:
         g_df = df[df["goal_code"] == code]
         before_hours[code] = int(g_df["review_hours_plan"].iloc[0])
+
+    auto_donor, auto_target = _pick_data_driven_pair(df, ordered_codes, before_hours, threshold)
+    donor_goal = donor_goal or auto_donor
+    target_goal = target_goal or auto_target
 
     total_before = sum(before_hours.values())
 

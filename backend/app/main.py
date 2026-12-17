@@ -32,6 +32,7 @@ from app.schemas import (
     TeachingGroupsResponse,
     TeachingStep,
 )
+from app.docx_export import build_memo_docx
 from app.services.ai_copilot import generate_methodologist_pack, map_task_to_tup
 from app.services.data_guard import DataValidationError, DatasetStore
 from app.services.rebalancer import compute_rebalance
@@ -167,6 +168,17 @@ async def post_methodologist_pack(req: MethodologistPackRequest) -> Methodologis
         overview=overview,
         comparison=comparison,
         rebalance=rebalance,
+    )
+
+
+@app.post("/api/v1/ai/methodologist-pack/docx")
+def export_methodologist_pack_docx(pack: MethodologistPackResponse) -> Response:
+    content = build_memo_docx(pack)
+    filename = f"oqupulse_memo_{pack.lang}.docx"
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
@@ -510,8 +522,8 @@ def get_teaching_groups(
     groups = [
         TeachingGroup(
             group_key="foundation",
-            label_ru="Нужна опора и база",
-            label_kz="Негізгі тірек қажет",
+            label_ru="Повторить базу",
+            label_kz="Базаны қайталау",
             range_label=f"< {border_low_str}",
             count=int(len(found_df)),
             share_pct=round(len(found_df) / total_n * 100.0, 1),

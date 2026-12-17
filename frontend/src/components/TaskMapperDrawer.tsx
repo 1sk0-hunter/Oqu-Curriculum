@@ -68,6 +68,7 @@ export function TaskMapperDrawer({ open, onClose, uiLang }: TaskMapperDrawerProp
           <button
             type="button"
             onClick={onClose}
+            aria-label={isKz ? "Терезені жабу" : "Закрыть окно"}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-ink"
           >
             <X className="h-5 w-5" />

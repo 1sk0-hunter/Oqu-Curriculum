@@ -125,6 +125,17 @@ export function App() {
     }
   }
 
+  function handleOpenLessonForClass(cls: string) {
+    setTeachingClassFilter(cls);
+    setActiveView("plan");
+    window.setTimeout(() => {
+      const el = document.getElementById("teaching-groups-card");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 120);
+  }
+
   function handleJumpToCompare(code: string) {
     setSelectedGoal(code);
     handleNavigate("textbooks");
@@ -288,10 +299,12 @@ export function App() {
             teachingGroups={teachingGroups}
             uiLang={uiLang}
             localNames={localNames}
+            selectedClassFilter={teachingClassFilter}
+            onClearClassFilter={() => setTeachingClassFilter("")}
             onNavigate={handleNavigate}
             onOpenCsv={() => setCsvOpen(true)}
             onOpenLocalNames={() => setLocalNamesOpen(true)}
-            onSelectClassForLesson={(cls) => setTeachingClassFilter(cls)}
+            onSelectClassForLesson={handleOpenLessonForClass}
           />
         )}
 
@@ -333,6 +346,7 @@ export function App() {
             {teachingGroups && (
               <TeachingGroupsCard
                 data={teachingGroups}
+                tasks={tasks}
                 uiLang={uiLang}
                 selectedClass={teachingClassFilter}
                 onSelectClass={setTeachingClassFilter}

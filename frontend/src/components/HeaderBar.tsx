@@ -124,7 +124,7 @@ export function HeaderBar({
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900 shadow-sm transition hover:bg-brand-100"
             >
               <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand-700" />
-              <span>{isKz ? "Журнал / Excel" : "Журнал / Excel"}</span>
+              <span>{isKz ? "Сынып журналы / Excel" : "Журнал / Excel"}</span>
               <span className="num-tabular rounded bg-white px-1.5 py-0.5 text-xs font-bold text-brand-800">
                 {totalStudents}
               </span>

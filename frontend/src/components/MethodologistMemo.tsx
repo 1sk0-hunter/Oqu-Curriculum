@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, CheckSquare, Clock, Copy, FileText, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, CheckSquare, Clock, Copy, Download, FileText, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { downloadMethodologistPackDocx } from "../api/client";
 import type { LangCode, MethodologistPackResponse } from "../types/api";
+import { triggerScopedPrint } from "./PrintableLessonPack";
 
 interface MethodologistMemoProps {
   pack: MethodologistPackResponse | null;
@@ -22,11 +24,22 @@ export function MethodologistMemo({
   const isUiKz = uiLang === "kz";
   const [approvedByMethodologist, setApprovedByMethodologist] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [docxBusy, setDocxBusy] = useState(false);
 
   useEffect(() => {
     setApprovedByMethodologist(false);
     setCopied(false);
   }, [pack?.generated_at, pack?.lang]);
+
+  async function handleDownloadDocx() {
+    if (!pack || !approvedByMethodologist) return;
+    setDocxBusy(true);
+    try {
+      await downloadMethodologistPackDocx(pack);
+    } finally {
+      setDocxBusy(false);
+    }
+  }
 
   async function handleCopyText() {
     if (!pack) return;
@@ -58,7 +71,7 @@ export function MethodologistMemo({
   }
 
   return (
-    <section className="print-only-card rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="print-only-card print-target-memo rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
@@ -140,8 +153,39 @@ export function MethodologistMemo({
 
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                disabled={!approvedByMethodologist || docxBusy}
+                title={
+                  !approvedByMethodologist
+                    ? isUiKz
+                      ? "Алдымен төменде «Әдіскер бақылауы» белгісін қойыңыз"
+                      : "Сначала отметьте «Контроль методиста» ниже"
+                    : undefined
+                }
+                onClick={() => void handleDownloadDocx()}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-800 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-4 w-4 shrink-0" />
+                {docxBusy
+                  ? isUiKz
+                    ? "Жүктелуде..."
+                    : "Сохранение..."
+                  : isUiKz
+                  ? "Word (.docx)"
+                  : "Скачать .docx (Word)"}
+              </button>
+
+              <button
+                type="button"
+                disabled={!approvedByMethodologist}
+                title={
+                  !approvedByMethodologist
+                    ? isUiKz
+                      ? "Алдымен төменде «Әдіскер бақылауы» белгісін қойыңыз"
+                      : "Сначала отметьте «Контроль методиста» ниже"
+                    : undefined
+                }
+                onClick={() => triggerScopedPrint("memo")}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Printer className="h-4 w-4 shrink-0" />
                 {isUiKz ? "Басып шығару / PDF" : "Печать / PDF"}

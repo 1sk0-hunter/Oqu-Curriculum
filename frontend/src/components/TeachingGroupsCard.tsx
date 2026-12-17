@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, UserCheck, Users } from "lucide-react";
-import type { LangCode, TeachingGroupsResponse } from "../types/api";
+import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, FileText, Printer, UserCheck, Users } from "lucide-react";
+import type { LangCode, TaskItem, TeachingGroupsResponse } from "../types/api";
 import { formatShortGoalName } from "../utils/format";
 import { displayStudentLabel, type LocalNameMap } from "../utils/localNames";
+import { PrintableLessonPack, triggerScopedPrint } from "./PrintableLessonPack";
 
 interface TeachingGroupsCardProps {
   data: TeachingGroupsResponse;
+  tasks?: TaskItem[];
   uiLang: LangCode;
   selectedClass: string;
   onSelectClass: (cls: string) => void;
@@ -15,6 +17,7 @@ interface TeachingGroupsCardProps {
 
 export function TeachingGroupsCard({
   data,
+  tasks = [],
   uiLang,
   selectedClass,
   onSelectClass,
@@ -43,7 +46,7 @@ export function TeachingGroupsCard({
   } as const;
 
   return (
-    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div id="teaching-groups-card" className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
@@ -57,36 +60,56 @@ export function TeachingGroupsCard({
             </span>
           </h3>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="no-print flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => onSelectClass("")}
+            onClick={() => triggerScopedPrint("lesson-sheet")}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            {isKz ? "Баспа: сабақ парағы (A4)" : "Печать: лист на урок (A4)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerScopedPrint("student-cards")}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-bold text-brand-800 shadow-sm transition hover:bg-brand-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            {isKz ? "Оқушы карточкалары (A4)" : "Карточки ученикам (A4)"}
+          </button>
+        </div>
+      </div>
+
+      {/* Class Filter Row */}
+      <div className="no-print mt-3 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onSelectClass("")}
+          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+            selectedClass === ""
+              ? "bg-brand-700 text-white shadow-sm"
+              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+          }`}
+        >
+          {isKz ? "Барлық сыныптар" : "Все классы"}
+        </button>
+        {data.available_classes.map((cls) => (
+          <button
+            key={cls}
+            type="button"
+            onClick={() => onSelectClass(cls)}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-              selectedClass === ""
+              selectedClass === cls
                 ? "bg-brand-700 text-white shadow-sm"
                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
-            {isKz ? "Барлық сыныптар" : "Все классы"}
+            {cls}
           </button>
-          {data.available_classes.map((cls) => (
-            <button
-              key={cls}
-              type="button"
-              onClick={() => onSelectClass(cls)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                selectedClass === cls
-                  ? "bg-brand-700 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-            >
-              {cls}
-            </button>
-          ))}
-          <span className="num-tabular ml-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-            {data.total_students} {isKz ? "оқ." : "уч."}
-          </span>
-        </div>
+        ))}
+        <span className="num-tabular ml-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+          {data.total_students} {isKz ? "оқ." : "уч."}
+        </span>
       </div>
 
       {/* 3 Simple Teaching Steps */}
@@ -209,7 +232,7 @@ export function TeachingGroupsCard({
                         {grp.students.map((s) => (
                           <span
                             key={s.student_id}
-                            className="num-tabular rounded-md bg-white px-2 py-0.5 text-xs font-medium text-ink ring-1 ring-slate-200"
+                            className="num-tabular whitespace-nowrap rounded-md bg-white px-2 py-0.5 text-xs font-medium text-ink ring-1 ring-slate-200"
                             title={s.student_id}
                           >
                             <b>{displayStudentLabel(s.student_id, localNames)}</b> ({s.class_name}) ·{" "}
@@ -225,6 +248,13 @@ export function TeachingGroupsCard({
           );
         })}
       </div>
+
+      <PrintableLessonPack
+        data={data}
+        tasks={tasks}
+        uiLang={uiLang}
+        localNames={localNames}
+      />
     </div>
   );
 }

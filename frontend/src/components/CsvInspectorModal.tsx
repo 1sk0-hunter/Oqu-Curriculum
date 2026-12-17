@@ -127,7 +127,7 @@ export function CsvInspectorModal({
 
   return (
     <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-6xl flex-col rounded-2xl bg-white shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-700" />
@@ -150,6 +150,7 @@ export function CsvInspectorModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={isKz ? "Терезені жабу" : "Закрыть окно"}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-ink"
           >
             <X className="h-5 w-5" />
@@ -267,20 +268,20 @@ export function CsvInspectorModal({
         )}
 
         {/* Table */}
-        <div className="flex-1 overflow-auto p-6">
-          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+        <div className="flex-1 overflow-auto p-4 sm:p-5">
+          <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-100 text-xs font-semibold text-slate-700">
               <tr>
-                <th className="px-3 py-2.5">{isKz ? "Оқушы (ID)" : "Ученик (ID)"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Сынып" : "Класс"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Тіл" : "Язык"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Тақырып" : "Тема"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Оқулық" : "Учебник"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Өтілген сағ." : "Уроков"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Қайталау" : "Повт."}</th>
-                <th className="px-3 py-2.5">{isKz ? "Кіріс балл" : "Вход"}</th>
-                <th className="px-3 py-2.5">{isKz ? "Қорытынды" : "Итог"}</th>
-                <th className="px-3 py-2.5 text-right">{isKz ? "Әрекет" : "Действие"}</th>
+                <th className="whitespace-nowrap px-2.5 py-2">{isKz ? "Оқушы (ID)" : "Ученик (ID)"}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Сынып" : "Класс"}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Тіл" : "Язык"}</th>
+                <th className="px-2.5 py-2">{isKz ? "Тақырып" : "Тема"}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Оқулық" : "Учебник"}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Сағ." : "Ур."}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Қайт." : "Повт."}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Кіріс" : "Вход"}</th>
+                <th className="whitespace-nowrap px-2 py-2">{isKz ? "Қорытынды" : "Итог"}</th>
+                <th className="whitespace-nowrap px-2.5 py-2 text-right">{isKz ? "Әрекет" : "Действие"}</th>
               </tr>
             </thead>
             <tbody className="num-tabular divide-y divide-slate-100">
@@ -290,23 +291,23 @@ export function CsvInspectorModal({
                 const isDirty = Boolean(draft);
                 return (
                 <tr key={i} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-medium">{r.student_id}</td>
-                  <td className="px-3 py-2 font-semibold">{r.class_name}</td>
-                  <td className="px-3 py-2 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-2.5 py-2 font-mono font-medium">{r.student_id}</td>
+                  <td className="whitespace-nowrap px-2 py-2 font-semibold">{r.class_name}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-xs text-slate-600">
                     {formatLanguageLabel(String(r.language), uiLang)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2.5 py-2">
                     <div className="font-semibold text-ink">
                       {formatShortGoalName(String(r.goal_code), uiLang)}
                     </div>
-                    <div className="code-chip text-xs text-slate-400">{r.goal_code}</div>
+                    <div className="code-chip text-[11px] text-slate-400">{r.goal_code}</div>
                   </td>
-                  <td className="px-3 py-2 text-xs font-medium text-slate-700">
+                  <td className="whitespace-nowrap px-2 py-2 text-xs font-medium text-slate-700">
                     {formatEditionShort(String(r.textbook_edition), uiLang)}
                   </td>
-                  <td className="px-3 py-2">{r.actual_hours}</td>
-                  <td className="px-3 py-2">{r.review_hours_plan}</td>
-                  <td className="px-3 py-2">
+                  <td className="whitespace-nowrap px-2 py-2">{r.actual_hours}</td>
+                  <td className="whitespace-nowrap px-2 py-2">{r.review_hours_plan}</td>
+                  <td className="whitespace-nowrap px-2 py-2">
                     <input
                       type="number"
                       min={0}

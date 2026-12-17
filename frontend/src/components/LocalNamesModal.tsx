@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { ShieldCheck, Sparkles, Trash2, UserCheck, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FileSpreadsheet, ShieldCheck, Sparkles, Trash2, UserCheck, X } from "lucide-react";
 import type { LangCode } from "../types/api";
 import {
   buildDemoLocalNames,
+  extractNamesFromFile,
   formatLocalNamesText,
   parseLocalNamesText,
   type LocalNameMap,
@@ -27,10 +28,13 @@ export function LocalNamesModal({
 }: LocalNamesModalProps) {
   const isKz = uiLang === "kz";
   const [rawText, setRawText] = useState("");
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (open) {
       setRawText(formatLocalNamesText(localNames));
+      setImportNote(null);
     }
   }, [open, localNames]);
 
@@ -38,6 +42,33 @@ export function LocalNamesModal({
 
   const parsedPreview = parseLocalNamesText(rawText);
   const parsedCount = Object.keys(parsedPreview).length;
+
+  async function handleFileUpload(file: File) {
+    try {
+      const extracted = await extractNamesFromFile(file);
+      const count = Object.keys(extracted).length;
+      if (count === 0) {
+        setImportNote(
+          isKz
+            ? "Файлдан «student_id» және «ФИО» (немесе «Аты-жөні») бағандары табылмады."
+            : "В файле не найдены колонки «student_id» и «ФИО» (или «Имя»)."
+        );
+        return;
+      }
+      setRawText(formatLocalNamesText(extracted));
+      setImportNote(
+        isKz
+          ? `Браузерде ${count} есім оқылды (серверге жіберілген жоқ).`
+          : `Прочитано ${count} имён локально в браузере (на сервер не отправлено).`
+      );
+    } catch {
+      setImportNote(
+        isKz
+          ? "Файлды оқу мүмкін болмады. .xlsx немесе .csv форматын тексеріңіз."
+          : "Не удалось прочитать файл. Проверьте формат .xlsx или .csv."
+      );
+    }
+  }
 
   function handleApplyDemo() {
     const sample = buildDemoLocalNames(knownStudentIds);
@@ -89,26 +120,53 @@ export function LocalNamesModal({
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <span>
               {isKz
-                ? "Дербес деректер қорғалған: аты-жөндер тек сіздің браузеріңізде (sessionStorage) сақталады және ешқашан серверге жіберілмейді."
-                : "Персональные данные не покидают ваш компьютер: фамилии хранятся только в браузере (sessionStorage) и никогда не отправляются на сервер."}
+                ? "Дербес деректер қорғалған: аты-жөндер тек сіздің браузеріңізде (localStorage) сақталады және ешқашан серверге жіберілмейді."
+                : "Персональные данные не покидают ваш компьютер: фамилии хранятся только в браузере (localStorage) и никогда не отправляются на сервер."}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-700">
               {isKz
-                ? "Формат: әр жолда «ID — Аты-жөні» (немесе CSV/табуляция)"
-                : "Формат: по одной строке «ID — Фамилия И.» (или через запятую / Tab)"}
+                ? "Excel-ден «ФИО» бағанын жүктеу немесе қолмен енгізу:"
+                : "Загрузите колонку «ФИО» из Excel или вставьте список:"}
             </label>
-            <button
-              type="button"
-              onClick={handleApplyDemo}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800 transition hover:bg-brand-100"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {isKz ? "Демо-есімдерді толтыру" : "Заполнить демо-имена"}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.csv,.txt"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleFileUpload(f);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-brand-700" />
+                {isKz ? "Excel / CSV-ден оқу" : "Загрузить из Excel"}
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyDemo}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800 transition hover:bg-brand-100"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {isKz ? "Демо-есімдер" : "Демо-имена"}
+              </button>
+            </div>
           </div>
+
+          {importNote && (
+            <div className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+              {importNote}
+            </div>
+          )}
 
           <textarea
             value={rawText}

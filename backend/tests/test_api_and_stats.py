@@ -647,3 +647,20 @@ def test_dynamic_data_driven_donor_selection(reset_store_after_test: TestClient)
     assert reb.status_code == 200
     assert reb.json()["donor_goal"] == "5.1.2.14"
     assert reb.json()["target_goal"] == "5.1.2.15"
+
+
+def test_methodologist_pack_docx_export(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    pack_resp = client.post(
+        "/api/v1/ai/methodologist-pack",
+        json={"lang": "ru", "hours_delta": 1, "threshold": 60},
+    )
+    assert pack_resp.status_code == 200
+    pack_json = pack_resp.json()
+
+    docx_resp = client.post("/api/v1/ai/methodologist-pack/docx", json=pack_json)
+    assert docx_resp.status_code == 200
+    assert "wordprocessingml.document" in docx_resp.headers["content-type"]
+    # .docx is a ZIP archive starting with PK\x03\x04
+    assert docx_resp.content[:4] == b"PK\x03\x04"
+    assert len(docx_resp.content) > 5000

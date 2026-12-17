@@ -1,10 +1,12 @@
+import { readSheet } from "read-excel-file/browser";
+
 const STORAGE_KEY = "oqupulse_local_names_v1";
 
 export type LocalNameMap = Record<string, string>;
 
 export function loadLocalNames(): LocalNameMap {
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object") {
@@ -19,9 +21,9 @@ export function loadLocalNames(): LocalNameMap {
 export function saveLocalNames(map: LocalNameMap): void {
   try {
     if (Object.keys(map).length === 0) {
-      window.sessionStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(STORAGE_KEY);
     } else {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
     }
   } catch {
     // Ignore storage errors
@@ -36,7 +38,9 @@ export function parseLocalNamesText(text: string): LocalNameMap {
     if (!line || line.startsWith("#")) continue;
 
     // Support: "ID — Name", "ID - Name", "ID\tName", "ID;Name", "ID,Name"
-    const match = line.match(/^([^\s,;—–-]+(?:\s*[-_]\s*[^\s,;—–-]+)*?)\s*(?:[,\t;]|—|–|\s-\s)\s*(.+)$/);
+    const match = line.match(
+      /^([^\s,;—–-]+(?:\s*[-_]\s*[^\s,;—–-]+)*?)\s*(?:[,\t;]|—|–|\s-\s)\s*(.+)$/
+    );
     if (match) {
       const id = match[1].trim();
       const name = match[2].trim();
@@ -52,6 +56,66 @@ export function formatLocalNamesText(map: LocalNameMap): string {
   return Object.entries(map)
     .map(([id, name]) => `${id} — ${name}`)
     .join("\n");
+}
+
+const ID_HEADER_CANDIDATES = ["student_id", "id", "код", "код ученика", "оқушы id"];
+const NAME_HEADER_CANDIDATES = [
+  "фио",
+  "ф.и.о.",
+  "ф.и.о",
+  "имя",
+  "фамилия",
+  "student_name",
+  "name",
+  "аты-жөні",
+  "оқушы",
+];
+
+/**
+ * Reads student_id -> ФИО directly from an Excel (.xlsx) or CSV file
+ * 100% locally in the browser — names are NEVER uploaded to the server.
+ */
+export async function extractNamesFromFile(file: File): Promise<LocalNameMap> {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".xlsx")) {
+    const rows = await readSheet(file);
+    if (rows.length < 2) return {};
+    const headers = rows[0].map((cell) => String(cell ?? "").trim().toLowerCase());
+    const idIdx = headers.findIndex((h) => ID_HEADER_CANDIDATES.includes(h));
+    const nameIdx = headers.findIndex((h) => NAME_HEADER_CANDIDATES.includes(h));
+    if (idIdx === -1 || nameIdx === -1) return {};
+    const map: LocalNameMap = {};
+    for (let i = 1; i < rows.length; i += 1) {
+      const idVal = String(rows[i][idIdx] ?? "").trim();
+      const nameVal = String(rows[i][nameIdx] ?? "").trim();
+      if (idVal && nameVal) {
+        map[idVal] = nameVal;
+      }
+    }
+    return map;
+  }
+
+  // Fallback for CSV/TXT
+  const text = await file.text();
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) return parseLocalNamesText(text);
+  const sep = lines[0].includes(";") ? ";" : lines[0].includes("\t") ? "\t" : ",";
+  const headers = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, "").toLowerCase());
+  const idIdx = headers.findIndex((h) => ID_HEADER_CANDIDATES.includes(h));
+  const nameIdx = headers.findIndex((h) => NAME_HEADER_CANDIDATES.includes(h));
+  if (idIdx === -1 || nameIdx === -1) {
+    return parseLocalNamesText(text);
+  }
+  const map: LocalNameMap = {};
+  for (let i = 1; i < lines.length; i += 1) {
+    const cols = lines[i].split(sep).map((c) => c.trim().replace(/^"|"$/g, ""));
+    const idVal = cols[idIdx] ?? "";
+    const nameVal = cols[nameIdx] ?? "";
+    if (idVal && nameVal) {
+      map[idVal] = nameVal;
+    }
+  }
+  return map;
 }
 
 const SAMPLE_KZ_NAMES = [
@@ -91,7 +155,10 @@ export function buildDemoLocalNames(studentIds: string[]): LocalNameMap {
   const result: LocalNameMap = {};
   studentIds.forEach((id, idx) => {
     const baseName = SAMPLE_KZ_NAMES[idx % SAMPLE_KZ_NAMES.length];
-    const suffix = idx >= SAMPLE_KZ_NAMES.length ? ` (${Math.floor(idx / SAMPLE_KZ_NAMES.length) + 1})` : "";
+    const suffix =
+      idx >= SAMPLE_KZ_NAMES.length
+        ? ` (${Math.floor(idx / SAMPLE_KZ_NAMES.length) + 1})`
+        : "";
     result[id] = `${baseName}${suffix}`;
   });
   return result;

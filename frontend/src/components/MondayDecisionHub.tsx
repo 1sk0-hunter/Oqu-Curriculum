@@ -35,6 +35,8 @@ interface MondayDecisionHubProps {
   teachingGroups: TeachingGroupsResponse | null;
   uiLang: LangCode;
   localNames: LocalNameMap;
+  selectedClassFilter: string;
+  onClearClassFilter: () => void;
   onNavigate: (view: AppView) => void;
   onOpenCsv: () => void;
   onOpenLocalNames: () => void;
@@ -76,6 +78,8 @@ export function MondayDecisionHub({
   teachingGroups,
   uiLang,
   localNames,
+  selectedClassFilter,
+  onClearClassFilter,
   onNavigate,
   onOpenCsv,
   onOpenLocalNames,
@@ -182,6 +186,17 @@ export function MondayDecisionHub({
                       isKz ? "оқушы" : "уч."
                     }, ${overview.total_classes} ${isKz ? "сынып" : "кл."})`}
               </span>
+              {selectedClassFilter && (
+                <button
+                  type="button"
+                  onClick={onClearClassFilter}
+                  className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-900 ring-1 ring-brand-300 transition hover:bg-brand-200"
+                >
+                  {isKz
+                    ? `Көрсетілген сынып: ${selectedClassFilter} ✕`
+                    : `Показан класс ${selectedClassFilter} ✕`}
+                </button>
+              )}
             </div>
             <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink sm:text-[26px]">
               {isKz
@@ -306,8 +321,8 @@ export function MondayDecisionHub({
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs font-bold text-rose-800">
-                          <span>{isKz ? "Тірек қажет" : "Нужна опора"}</span>
-                          <span className="num-tabular">{foundationGroup.range_label}</span>
+                          <span>{isKz ? "Базаны қайталау" : "Повторить базу"}</span>
+                          <span className="num-tabular whitespace-nowrap">{foundationGroup.range_label}</span>
                         </div>
                         <div className="num-tabular mt-1 text-xl font-extrabold text-ink">
                           {foundationGroup.count}{" "}
@@ -432,8 +447,8 @@ export function MondayDecisionHub({
                         }`}
                       >
                         {isKz
-                          ? `Тірек қажет (${foundationGroup?.count ?? 0})`
-                          : `Нужна опора (${foundationGroup?.count ?? 0})`}
+                          ? `Базаны қайталау (${foundationGroup?.count ?? 0})`
+                          : `Повторить базу (${foundationGroup?.count ?? 0})`}
                       </button>
                     </div>
 
@@ -490,10 +505,7 @@ export function MondayDecisionHub({
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    onSelectClassForLesson(clsName);
-                                    onNavigate("plan");
-                                  }}
+                                  onClick={() => onSelectClassForLesson(clsName)}
                                   className="text-xs font-semibold text-brand-700 hover:underline"
                                 >
                                   {isKz ? "Сабақ жоспары →" : "Карточка урока →"}
@@ -526,7 +538,7 @@ export function MondayDecisionHub({
                                       </span>
                                       <span className="text-slate-400">·</span>
                                       <span
-                                        className={`font-bold ${
+                                        className={`whitespace-nowrap font-bold ${
                                           rosterTab === "borderline"
                                             ? "text-amber-800"
                                             : "text-rose-700"
@@ -556,10 +568,7 @@ export function MondayDecisionHub({
               <div className="flex shrink-0 items-center">
                 <button
                   type="button"
-                  onClick={() => {
-                    onSelectClassForLesson("");
-                    onNavigate("plan");
-                  }}
+                  onClick={() => onSelectClassForLesson("")}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
                 >
                   <Users className="h-3.5 w-3.5" />

@@ -29,7 +29,7 @@ export function ToleranceSensitivity({ goalCode, uiLang }: Props) {
   if (!data) return null;
 
   return (
-    <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
       <h4 className="text-sm font-bold text-ink">
         {isKz ? "Қорытынды шекке тәуелді ме? (сезімталдық талдауы)" : "Зависит ли вывод от допуска? (анализ чувствительности)"}
       </h4>

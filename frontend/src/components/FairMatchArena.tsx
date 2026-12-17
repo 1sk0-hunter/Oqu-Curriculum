@@ -280,6 +280,12 @@ export function FairMatchArena({
                       {isKz
                         ? `${mainPair.edition_1_class.class_name} және ${mainPair.edition_2_class.class_name} сыныптарын бірдей жағдайда салыстырғанда ${fairWinnerLabel} +${mainPair.diff_gain} балл артық өсім берді.`
                         : `При честном сравнении сопоставимых классов ${mainPair.edition_1_class.class_name} и ${mainPair.edition_2_class.class_name} (${mainPair.language}, 4 ч) ${fairWinnerLabel} даёт на +${mainPair.diff_gain} б. больше прироста.`}
+                      {` [95% ${isKz ? "СА" : "ДИ"}: ${mainPair.diff_gain_ci_low} .. ${mainPair.diff_gain_ci_high}, ${formatPValue(mainPair.p_value)}]`}
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-emerald-800">
+                      {isKz
+                        ? `Назар аударыңыз: қорытынды ${comparison.fair_match_pairs.length} жұпқа негізделген. Бұл сигнал, дәлел емес.`
+                        : `Важно: вывод опирается на ${comparison.fair_match_pairs.length === 1 ? "одну пару" : `${comparison.fair_match_pairs.length} пар(ы)`} сопоставимых классов. Это сигнал, а не доказательство.`}
                     </p>
                   </div>
                 </div>
@@ -494,8 +500,12 @@ export function FairMatchArena({
                 </ResponsiveContainer>
               </div>
 
-              {/* Language Strata Traffic Lights */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Language Strata Traffic Lights (collapsed: for verification) */}
+              <details className="rounded-xl border border-slate-200 bg-white p-3">
+                <summary className="cursor-pointer text-sm font-bold text-slate-700">
+                  {isKz ? "Тілдік страталар бойынша сенімділік (тексеру үшін)" : "Надёжность по языковым стратам (для проверки)"}
+                </summary>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {comparison.language_strata.map((st) => (
                   <div key={st.language} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -510,6 +520,7 @@ export function FairMatchArena({
                   </div>
                 ))}
               </div>
+              </details>
 
               {/* Stress-test Toggle */}
               <div>
@@ -576,7 +587,33 @@ export function FairMatchArena({
           </div>
         </div>
       )}
-      <ToleranceSensitivity goalCode={selectedGoal} uiLang={uiLang} />
+      <details className="mt-5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+        <summary className="cursor-pointer text-sm font-bold text-slate-700">
+          {isKz ? "Қорытынды тұрақты ма? Тексеру (әдістеме)" : "Устойчив ли вывод? Проверка (методология)"}
+        </summary>
+        <ToleranceSensitivity goalCode={selectedGoal} uiLang={uiLang} />
+      </details>
+
+      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-950">
+        <h4 className="font-extrabold">{isKz ? "Біз нені білмейміз" : "Чего мы не знаем"}</h4>
+        <ul className="mt-1.5 list-disc space-y-1 pl-5">
+          <li>
+            {isKz
+              ? `Салыстыру ${comparison.fair_match_pairs.length} сынып жұбына сүйенеді; кездейсоқ бөлу болмаған.`
+              : `Сравнение опирается на ${comparison.fair_match_pairs.length === 1 ? "одну пару" : `${comparison.fair_match_pairs.length} пар(ы)`} классов; случайного распределения по изданиям не было.`}
+          </li>
+          <li>
+            {isKz
+              ? "Деректер синтетикалық: нақты мектеп деректерімен тексеру қажет."
+              : "Данные синтетические: на реальных данных школы вывод нужно перепроверить."}
+          </li>
+          <li>
+            {isKz
+              ? "Басқа факторлар (мұғалім, сабақ сапасы) өсімге әсер етуі мүмкін."
+              : "Другие факторы (учитель, качество уроков) тоже могут влиять на прирост."}
+          </li>
+        </ul>
+      </div>
     </section>
   );
 }

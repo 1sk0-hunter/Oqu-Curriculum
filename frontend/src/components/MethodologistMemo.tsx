@@ -3,6 +3,7 @@ import { Check, CheckSquare, Clock, Copy, Download, FileText, Printer, ShieldChe
 import { downloadMethodologistPackDocx } from "../api/client";
 import type { LangCode, MethodologistPackResponse } from "../types/api";
 import { triggerScopedPrint } from "./PrintableLessonPack";
+import { MemoSkeleton } from "./Skeletons";
 
 interface MethodologistMemoProps {
   pack: MethodologistPackResponse | null;
@@ -195,7 +196,9 @@ export function MethodologistMemo({
         </div>
       </div>
 
-      {!pack ? (
+      {loading ? (
+        <MemoSkeleton />
+      ) : !pack ? (
         <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center">
           <FileText className="h-8 w-8 text-brand-600" />
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-600">

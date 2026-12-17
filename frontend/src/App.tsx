@@ -16,6 +16,7 @@ import { KtpRebalancer } from "./components/KtpRebalancer";
 import { LocalNamesModal } from "./components/LocalNamesModal";
 import { MethodologistMemo } from "./components/MethodologistMemo";
 import { MondayDecisionHub, type AppView } from "./components/MondayDecisionHub";
+import { DashboardSkeleton } from "./components/Skeletons";
 import { TaskMapperDrawer } from "./components/TaskMapperDrawer";
 import { TeachingGroupsCard } from "./components/TeachingGroupsCard";
 import {
@@ -59,6 +60,7 @@ export function App() {
   const [localNames, setLocalNames] = useState<LocalNameMap>(() => loadLocalNames());
   const [rebalanceLoading, setRebalanceLoading] = useState(false);
   const [memoLoading, setMemoLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export function App() {
   }, []);
 
   const loadMainData = useCallback(async () => {
+    setDataLoading(true);
     try {
       setError(null);
       const ov = await fetchOverview(debouncedThreshold);
@@ -102,6 +105,8 @@ export function App() {
       setTeachingGroups(tg);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка загрузки данных с сервера FastAPI");
+    } finally {
+      setDataLoading(false);
     }
   }, [
     debouncedThreshold,
@@ -291,6 +296,9 @@ export function App() {
           </div>
         )}
 
+        {!overview && !error && <DashboardSkeleton />}
+
+        <div className={`space-y-6 transition-opacity duration-200 ${dataLoading && overview ? "opacity-75" : "opacity-100"}`}>
         {activeView === "home" && overview && (
           <MondayDecisionHub
             overview={overview}
@@ -367,6 +375,7 @@ export function App() {
             onGenerate={handleGenerateMemo}
           />
         )}
+        </div>
 
         {/* Secondary View Bottom Navigation */}
         {activeView !== "home" && (

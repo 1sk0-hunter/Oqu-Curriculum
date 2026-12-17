@@ -11,6 +11,7 @@ import {
 } from "../api/client";
 import type { DatasetPreviewResponse, LangCode } from "../types/api";
 import { formatEditionShort, formatLanguageLabel, formatShortGoalName } from "../utils/format";
+import { TableSkeletonRows } from "./Skeletons";
 
 interface CsvInspectorModalProps {
   open: boolean;
@@ -34,8 +35,10 @@ export function CsvInspectorModal({
   const [showSchemaHelp, setShowSchemaHelp] = useState(false);
   const [edits, setEdits] = useState<Record<string, { pre: string; post: string }>>({});
   const [busy, setBusy] = useState(false);
+  const [tableLoading, setTableLoading] = useState(false);
 
   async function loadPreview(cFilter = classFilter, gFilter = goalFilter) {
+    setTableLoading(true);
     try {
       const res = await fetchDatasetPreview({
         class_name: cFilter || undefined,
@@ -46,6 +49,8 @@ export function CsvInspectorModal({
       setErrorMsg(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load CSV preview");
+    } finally {
+      setTableLoading(false);
     }
   }
 
@@ -358,7 +363,10 @@ export function CsvInspectorModal({
               </tr>
             </thead>
             <tbody className="num-tabular divide-y divide-slate-100">
-              {preview?.rows.map((r, i) => {
+              {tableLoading && !preview ? (
+                <TableSkeletonRows rows={8} />
+              ) : (
+              preview?.rows.map((r, i) => {
                 const key = `${r.student_id}__${r.goal_code}`;
                 const draft = edits[key];
                 const isDirty = Boolean(draft);
@@ -433,7 +441,8 @@ export function CsvInspectorModal({
                   </td>
                 </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>

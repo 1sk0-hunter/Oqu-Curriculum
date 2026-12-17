@@ -93,7 +93,9 @@ export function CsvInspectorModal({
               </h3>
               <p className="text-xs text-slate-500">
                 {preview
-                  ? `${preview.source_name} • ${preview.quality.rows} строк • ${preview.quality.students} учеников`
+                  ? isKz
+                    ? `${preview.source_name} • ${preview.quality.rows} ішінен ${preview.total_matching_rows} жол • ${preview.quality.students} оқушы`
+                    : `${preview.source_name} • показано ${preview.total_matching_rows} из ${preview.quality.rows} строк • ${preview.quality.students} учеников`
                   : "..."}
               </p>
             </div>

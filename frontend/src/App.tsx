@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import {
   fetchCompareEditions,
   fetchOverview,
+  fetchSampleTasks,
   generateMethodologistPack,
   postRebalance,
 } from "./api/client";
@@ -19,19 +20,22 @@ import type {
   MethodologistPackResponse,
   OverviewResponse,
   RebalanceResponse,
+  TaskItem,
 } from "./types/api";
 
 export function App() {
   const [uiLang, setUiLang] = useState<LangCode>("ru");
+  const [memoLang, setMemoLang] = useState<LangCode>("ru");
   const [threshold, setThreshold] = useState<number>(60);
   const [selectedGoal, setSelectedGoal] = useState<string>("5.1.2.16");
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
   const [datasetVersion, setDatasetVersion] = useState<number>(0);
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [comparison, setComparison] = useState<CompareEditionsResponse | null>(null);
   const [rebalance, setRebalance] = useState<RebalanceResponse | null>(null);
-  const [isOptimized, setIsOptimized] = useState<boolean>(false);
+  const [isOptimized, setIsOptimized] = useState<boolean>(true);
   const [memoPack, setMemoPack] = useState<MethodologistPackResponse | null>(null);
 
   const [tasksOpen, setTasksOpen] = useState(false);
@@ -39,6 +43,10 @@ export function App() {
   const [rebalanceLoading, setRebalanceLoading] = useState(false);
   const [memoLoading, setMemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchSampleTasks().then(setTasks).catch(() => {});
+  }, []);
 
   const loadMainData = useCallback(async () => {
     try {
@@ -89,7 +97,6 @@ export function App() {
       });
       setRebalance(reb);
       setIsOptimized(true);
-      setMemoPack(null);
     } finally {
       setRebalanceLoading(false);
     }
@@ -106,7 +113,6 @@ export function App() {
       });
       setRebalance(reb);
       setIsOptimized(false);
-      setMemoPack(null);
     } finally {
       setRebalanceLoading(false);
     }
@@ -120,7 +126,6 @@ export function App() {
     }
 
     if (delta > 0) {
-      // Borrow 1 hour from donor (prefer 5.1.2.17, otherwise highest available non-target goal)
       const candidates = rebalance.goals_plan
         .filter((g) => g.goal_code !== goalCode && g.hours_after > 0)
         .sort((a, b) => (a.goal_code === "5.1.2.17" ? -1 : b.hours_after - a.hours_after));
@@ -129,7 +134,6 @@ export function App() {
       allocations[candidates[0].goal_code] -= 1;
     } else {
       if (allocations[goalCode] <= 0) return;
-      // Return 1 hour to focus goal 5.1.2.16 (or next lowest-mastery goal)
       const receiver =
         goalCode !== "5.1.2.16" && allocations["5.1.2.16"] !== undefined
           ? "5.1.2.16"
@@ -146,30 +150,37 @@ export function App() {
         threshold,
       });
       setRebalance(reb);
-      setIsOptimized(
-        reb.goals_plan.some((g) => g.hours_diff !== 0)
-      );
-      setMemoPack(null);
+      setIsOptimized(reb.goals_plan.some((g) => g.hours_diff !== 0));
     } finally {
       setRebalanceLoading(false);
     }
   }
 
   async function handleGenerateMemo(lang: LangCode) {
-    setUiLang(lang);
+    setMemoLang(lang);
     setMemoLoading(true);
     try {
+      const targetCode = rebalance?.target_goal ?? "5.1.2.16";
+      const targetRow = rebalance?.goals_plan.find((g) => g.goal_code === targetCode);
+      const activeDelta = Math.max(targetRow?.hours_diff ?? 1, 1);
       const pack = await generateMethodologistPack({
         lang,
         donor_goal: rebalance?.donor_goal ?? "5.1.2.17",
-        target_goal: rebalance?.target_goal ?? "5.1.2.16",
-        hours_delta: 1,
+        target_goal: targetCode,
+        hours_delta: activeDelta,
         threshold,
         baseline_tol: 5.0,
       });
       setMemoPack(pack);
     } finally {
       setMemoLoading(false);
+    }
+  }
+
+  function handleMemoLangChange(lang: LangCode) {
+    setMemoLang(lang);
+    if (memoPack) {
+      handleGenerateMemo(lang);
     }
   }
 
@@ -204,10 +215,12 @@ export function App() {
         {overview && (
           <GoalRadarGrid
             overview={overview}
+            tasks={tasks}
             uiLang={uiLang}
             selectedGoal={selectedGoal}
             onSelectGoal={setSelectedGoal}
             onJumpToCompare={handleJumpToCompare}
+            onOpenTasks={() => setTasksOpen(true)}
           />
         )}
 
@@ -235,8 +248,10 @@ export function App() {
 
         <MethodologistMemo
           pack={memoPack}
-          lang={uiLang}
+          uiLang={uiLang}
+          memoLang={memoLang}
           loading={memoLoading}
+          onMemoLangChange={handleMemoLangChange}
           onGenerate={handleGenerateMemo}
         />
       </main>

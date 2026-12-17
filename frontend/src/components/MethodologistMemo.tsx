@@ -3,28 +3,34 @@ import type { LangCode, MethodologistPackResponse } from "../types/api";
 
 interface MethodologistMemoProps {
   pack: MethodologistPackResponse | null;
-  lang: LangCode;
+  uiLang: LangCode;
+  memoLang: LangCode;
   loading: boolean;
+  onMemoLangChange: (lang: LangCode) => void;
   onGenerate: (lang: LangCode) => void;
 }
 
 export function MethodologistMemo({
   pack,
-  lang,
+  uiLang,
+  memoLang,
   loading,
+  onMemoLangChange,
   onGenerate,
 }: MethodologistMemoProps) {
-  const isKz = lang === "kz";
+  const isUiKz = uiLang === "kz";
 
   return (
     <section className="print-only-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-            {isKz ? "Әдіскер папкасы • ИИ + Ресми норматив" : "Пакет методиста • ИИ-генерация по проверенным числам"}
+            {isUiKz
+              ? "Әдіскер папкасы • ИИ + Ресми норматив"
+              : "Пакет методиста • ИИ-генерация по проверенным числам"}
           </span>
           <h2 className="mt-0.5 text-lg font-extrabold text-slate-900">
-            {isKz
+            {isUiKz
               ? "Педкеңеске арналған жазба және 45-минуттық сабақ жоспары"
               : "Аналитическая записка для педсовета и план 45-минутного урока"}
           </h2>
@@ -34,18 +40,20 @@ export function MethodologistMemo({
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold">
             <button
               type="button"
-              onClick={() => onGenerate("ru")}
-              className={`rounded-md px-2.5 py-1 transition ${
-                lang === "ru" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"
+              disabled={loading}
+              onClick={() => onMemoLangChange("ru")}
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
+                memoLang === "ru" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"
               }`}
             >
               Записка (РУС)
             </button>
             <button
               type="button"
-              onClick={() => onGenerate("kz")}
-              className={`rounded-md px-2.5 py-1 transition ${
-                lang === "kz" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"
+              disabled={loading}
+              onClick={() => onMemoLangChange("kz")}
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
+                memoLang === "kz" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"
               }`}
             >
               Жазба (ҚАЗ)
@@ -55,15 +63,19 @@ export function MethodologistMemo({
           <button
             type="button"
             disabled={loading}
-            onClick={() => onGenerate(lang)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+            onClick={() => onGenerate(memoLang)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {loading
-              ? isKz
+              ? isUiKz
                 ? "Құрастырылуда..."
                 : "Генерируется..."
-              : isKz
+              : pack
+              ? isUiKz
+                ? "Құжатты жаңарту"
+                : "Обновить документ"
+              : isUiKz
               ? "Педкеңеске негіздеме жасау"
               : "Сформировать обоснование для педсовета"}
           </button>
@@ -72,10 +84,10 @@ export function MethodologistMemo({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               <Printer className="h-3.5 w-3.5" />
-              {isKz ? "Басып шығару / PDF" : "Печать / PDF"}
+              {isUiKz ? "Басып шығару / PDF" : "Печать / PDF"}
             </button>
           )}
         </div>
@@ -85,8 +97,8 @@ export function MethodologistMemo({
         <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 py-8 text-center">
           <FileText className="h-8 w-8 text-indigo-400" />
           <p className="mt-2 max-w-md text-xs text-slate-600">
-            {isKz
-              ? "Түймені бассаңыз, жүйе ҚР ОАМ №399 бұйрығы мен ББЖМ-2024 есебіне сілтеме жасай отыріп, тексерілген сандар негізінде ресми жазба мен сабақ жоспарын дайындайды."
+            {isUiKz
+              ? "Түймені бассаңыз, жүйе ҚР ОАМ №399 бұйрығы мен ББЖМ-2024 есебіне сілтеме жасай отырып, тексерілген сандар негізінде ресми жазба мен сабақ жоспарын дайындайды."
               : "Нажмите кнопку выше, чтобы мгновенно сформировать официальную служебную записку для педсовета (со ссылками на Приказ МП РК № 399 и отчёт МОДО-2024) и план перенесённого 45-минутного урока."}
           </p>
         </div>
@@ -138,14 +150,14 @@ export function MethodologistMemo({
             <div className="space-y-2.5">
               {pack.lesson_stages.map((st, idx) => (
                 <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono-num rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className="font-mono-num shrink-0 whitespace-nowrap rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
                         {st.time_range}
                       </span>
-                      <span className="text-xs font-bold text-slate-900">{st.title}</span>
+                      <span className="text-xs font-bold leading-snug text-slate-900">{st.title}</span>
                     </div>
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
                       {st.modo_level}
                     </span>
                   </div>

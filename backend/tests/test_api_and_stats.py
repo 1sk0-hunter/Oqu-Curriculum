@@ -133,6 +133,15 @@ def test_ai_task_mapping_and_bilingual_pack(reset_store_after_test: TestClient) 
     assert m_data["goal_code"] == "5.1.2.16"
     assert m_data["modo_level"] in ("B", "C")
 
+    # Regression: bare "и" must not match inside "вида"
+    basic_reduce = client.post(
+        "/api/v1/ai/map-task",
+        json={"task_text": "Сократите дробь 12/18 до несократимого вида.", "lang": "ru"},
+    )
+    assert basic_reduce.status_code == 200
+    assert basic_reduce.json()["goal_code"] == "5.1.2.14"
+    assert basic_reduce.json()["modo_level"] == "A"
+
     for lang in ("ru", "kz"):
         pack = client.post(
             "/api/v1/ai/methodologist-pack",
@@ -146,6 +155,8 @@ def test_ai_task_mapping_and_bilingual_pack(reset_store_after_test: TestClient) 
         assert "5.1.2.16" in p_data["memo_summary"]
         assert len(p_data["lesson_stages"]) == 4
         assert p_data["verified_numbers"]["total_hours_after"] == 10
+        if lang == "kz":
+            assert all("Уровень" not in st["modo_level"] for st in p_data["lesson_stages"])
 
 
 def test_dataset_preview_upload_and_reset(reset_store_after_test: TestClient) -> None:

@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import type { LangCode, RebalanceResponse } from "../types/api";
+import { formatEditionShort, formatHours, formatHoursWord } from "../utils/format";
 
 interface KtpRebalancerProps {
   rebalance: RebalanceResponse;
@@ -41,22 +42,36 @@ export function KtpRebalancer({
     after: g.mastery_after,
   }));
 
+  const transferredHours = targetRow ? Math.abs(targetRow.hours_diff) : 0;
+  const targetRoleLabel =
+    targetRow?.status_before === "critical"
+      ? isKz
+        ? "сыни мақсат"
+        : "критическая цель"
+      : isKz
+      ? "таңдалған мақсат"
+      : "выбранная цель";
+
   return (
-    <section id="step-3" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section id="step-3" className="scroll-mt-32 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-            {isKz ? "3-қадам • КТЖ (КТП) қайталау сағаттарын қайта бөлу" : "Шаг 3 • Симулятор переноса часов повторения КТП"}
+            {isKz
+              ? "3-қадам • КТЖ (КТП) қайталау сағаттарын қайта бөлу"
+              : "Шаг 3 • Симулятор переноса часов повторения КТП"}
           </span>
           <h2 className="mt-0.5 text-lg font-extrabold text-slate-900">
-            {isKz ? "Сағаттар балансы «Дейін ↔ Кейін»" : "План повторения «До ↔ После» при жёстком бюджете ГОСО"}
+            {isKz
+              ? "Сағаттар балансы «Дейін ↔ Кейін»"
+              : "План повторения «До ↔ После» при жёстком бюджете ГОСО"}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ring-1 ${
               rebalance.budget_invariant_ok
                 ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
                 : "bg-rose-50 text-rose-700 ring-rose-200"
@@ -64,8 +79,8 @@ export function KtpRebalancer({
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span className="font-mono-num">
-              {rebalance.total_hours_before} {isKz ? "сағ" : "ч"} = {rebalance.total_hours_after}{" "}
-              {isKz ? "сағ" : "ч"}
+              {formatHours(rebalance.total_hours_before, uiLang)} ={" "}
+              {formatHours(rebalance.total_hours_after, uiLang)}
             </span>
             • {isKz ? "МЖМБС сақталды" : "ГОСО соблюдён"}
           </span>
@@ -74,7 +89,7 @@ export function KtpRebalancer({
             type="button"
             disabled={loading}
             onClick={onAutoOptimize}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {isKz
@@ -87,10 +102,10 @@ export function KtpRebalancer({
               type="button"
               disabled={loading}
               onClick={onReset}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              {isKz ? "Қалпына келтіру" : "Сбросить"}
+              {isKz ? "«Дейін» қалпына қайтару" : "Сбросить к «До»"}
             </button>
           )}
         </div>
@@ -101,16 +116,16 @@ export function KtpRebalancer({
         <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
+              <ArrowRightLeft className="h-5 w-5 shrink-0 text-indigo-600" />
               <div className="text-xs sm:text-sm">
                 <span className="font-bold text-indigo-950">
                   {isKz
-                    ? `${rebalance.donor_goal} (донор) тақырыбынан 1 сағат → ${rebalance.target_goal} мақсатына берілді.`
-                    : `Перенесён 1 час повторения: ${rebalance.donor_goal} (донор) → ${rebalance.target_goal} (критическая цель).`}
+                    ? `${rebalance.donor_goal} (донор) тақырыбынан ${formatHoursWord(transferredHours, uiLang)} → ${rebalance.target_goal} (${targetRoleLabel}) мақсатына берілді.`
+                    : `Перенесено: ${formatHoursWord(transferredHours, uiLang)} повторения с ${rebalance.donor_goal} (донор) → ${rebalance.target_goal} (${targetRoleLabel}).`}
                 </span>
                 <p className="mt-0.5 text-xs text-indigo-800">
                   {isKz
-                    ? `${targetRow.goal_code} бойынша болжамды меңгеру: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы шектен асады).`
+                    ? `${targetRow.goal_code} бойынша болжамды меңгеру: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы ${rebalance.threshold}% шегінен асады).`
                     : `Прогноз освоения ${targetRow.goal_code}: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} учеников перешагивают порог ${rebalance.threshold}%).`}
                 </p>
               </div>
@@ -128,11 +143,13 @@ export function KtpRebalancer({
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <th className="py-2.5 pr-3">{isKz ? "Мақсат" : "Цель"}</th>
-                <th className="py-2.5 pr-3">{isKz ? "Дейін" : "Часы ДО"}</th>
-                <th className="py-2.5 pr-3">{isKz ? "Кейін" : "Часы ПОСЛЕ"}</th>
-                <th className="py-2.5 pr-3">{isKz ? "Меңгеру (До → После)" : "Освоение (До → После)"}</th>
-                <th className="py-2.5 text-right">{isKz ? "Оқушы" : "Эффект"}</th>
+                <th className="whitespace-nowrap py-2.5 pr-3">{isKz ? "Мақсат" : "Цель"}</th>
+                <th className="whitespace-nowrap py-2.5 pr-3">{isKz ? "Дейін" : "Часы ДО"}</th>
+                <th className="whitespace-nowrap py-2.5 pr-3">{isKz ? "Кейін" : "Часы ПОСЛЕ"}</th>
+                <th className="whitespace-nowrap py-2.5 pr-3">
+                  {isKz ? "Меңгеру (Дейін → Кейін)" : "Освоение (До → После)"}
+                </th>
+                <th className="whitespace-nowrap py-2.5 text-right">{isKz ? "Оқушы" : "Эффект"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -150,25 +167,25 @@ export function KtpRebalancer({
                         : ""
                     }
                   >
-                    <td className="py-3 pr-3">
+                    <td className="whitespace-nowrap py-3 pr-3">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono-num font-bold text-slate-900">{g.goal_code}</span>
                         {isTarget && (
                           <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
-                            {isKz ? "ФОКУС" : "ФОКУС"}
+                            ФОКУС
                           </span>
                         )}
                         {isDonor && (
                           <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                            {isKz ? "ДОНОР" : "ДОНОР"}
+                            ДОНОР
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="font-mono-num py-3 pr-3 text-slate-600">
-                      {g.hours_before} {isKz ? "сағ" : "ч"}
+                    <td className="font-mono-num whitespace-nowrap py-3 pr-3 text-slate-600">
+                      {formatHours(g.hours_before, uiLang)}
                     </td>
-                    <td className="py-3 pr-3">
+                    <td className="whitespace-nowrap py-3 pr-3">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -193,7 +210,7 @@ export function KtpRebalancer({
                         </button>
                       </div>
                     </td>
-                    <td className="font-mono-num py-3 pr-3">
+                    <td className="font-mono-num whitespace-nowrap py-3 pr-3">
                       <span className="text-slate-500">{g.mastery_before}%</span>{" "}
                       <span className="text-slate-400">→</span>{" "}
                       <span
@@ -208,7 +225,7 @@ export function KtpRebalancer({
                         {g.mastery_after}%
                       </span>
                     </td>
-                    <td className="font-mono-num py-3 text-right font-bold">
+                    <td className="font-mono-num whitespace-nowrap py-3 text-right font-bold">
                       {g.students_gained > 0 ? (
                         <span className="text-emerald-700">
                           +{g.students_gained} {isKz ? "оқ." : "уч."}
@@ -243,7 +260,9 @@ export function KtpRebalancer({
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="code" tick={{ fontSize: 11 }} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-              <Tooltip />
+              <Tooltip
+                formatter={(value: number, name: string) => [`${value}%`, name]}
+              />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Bar
                 dataKey="before"
@@ -261,6 +280,63 @@ export function KtpRebalancer({
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Per-class projection breakdown for target goal */}
+      {rebalance.target_class_projections.length > 0 && (
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              {isKz
+                ? `${rebalance.target_goal} мақсаты бойынша сыныптық болжам (сағат ПӘК ескеріп)`
+                : `Разбивка эффекта по классам для цели ${rebalance.target_goal} (с учётом КПД часа)`}
+            </h3>
+            <span className="text-[11px] text-slate-500">
+              {isKz
+                ? `Алынған балл өсімі: α=${rebalance.alpha_diminishing}`
+                : `Коэффициент убывающей отдачи: α=${rebalance.alpha_diminishing}`}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {rebalance.target_class_projections.map((cp) => (
+              <div
+                key={cp.class_name}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-extrabold text-slate-900">
+                    {cp.class_name} • {formatEditionShort(cp.textbook_edition, uiLang)}
+                  </span>
+                  <span className="font-mono-num rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 ring-1 ring-slate-200">
+                    {isKz ? "ПӘК" : "КПД"} +{cp.efficiency_per_hour}
+                  </span>
+                </div>
+                <div className="font-mono-num mt-2 flex items-baseline justify-between">
+                  <span className="text-slate-600">
+                    {cp.mastery_before}% →{" "}
+                    <b className="text-emerald-700">{cp.mastery_after}%</b>
+                  </span>
+                  <span
+                    className={`font-bold ${
+                      cp.students_gained > 0 ? "text-emerald-700" : "text-slate-400"
+                    }`}
+                  >
+                    {cp.students_gained > 0
+                      ? `+${cp.students_gained} ${isKz ? "оқ." : "уч."}`
+                      : "0"}
+                  </span>
+                </div>
+                <div className="mt-1 text-[11px] text-slate-500">
+                  {isKz ? "Орташа балл:" : "Средний балл:"}{" "}
+                  <span className="font-mono-num font-semibold text-slate-700">
+                    {cp.mean_post_before} → {cp.mean_post_after}
+                  </span>{" "}
+                  (n={cp.n})
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

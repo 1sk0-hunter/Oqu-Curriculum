@@ -521,12 +521,14 @@ def compute_edition_comparison(
             c_high = None
 
         stable = (sub_fair_winner == fair_winner) if sub_pairs else False
+        winner_ru = "Издание 2" if fair_winner == "Edition_2" else ("Издание 1" if fair_winner == "Edition_1" else str(fair_winner))
+        winner_kz = "2-басылым" if fair_winner == "Edition_2" else ("1-басылым" if fair_winner == "Edition_1" else str(fair_winner))
         if not sub_pairs:
             note_ru = f"При исключении {m.class_name} исчезает сопоставимая пара FairMatch."
             note_kz = f"{m.class_name} алынып тасталса, FairMatch жұбы жоғалады."
         elif stable:
-            note_ru = f"Вердикт {fair_winner} полностью сохраняется (Δ={diff_g:+.2f} б., CI > 0)."
-            note_kz = f"{fair_winner} қорытындысы толық сақталады (Δ={diff_g:+.2f} б., СА > 0)."
+            note_ru = f"Вывод «{winner_ru}» полностью сохраняется (Δ={diff_g:+.2f} б., ДИ > 0)."
+            note_kz = f"«{winner_kz}» қорытындысы толық сақталады (Δ={diff_g:+.2f} б., СА > 0)."
         else:
             note_ru = f"Вердикт изменился при исключении {m.class_name}."
             note_kz = f"{m.class_name} алынып тасталғанда қорытынды өзгерді."

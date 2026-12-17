@@ -88,7 +88,22 @@ def _offline_classify_task(task_text: str, lang: LangCode, goals_meta: dict) -> 
     word_count = len(txt.split())
     if any(k in txt for k in ("токар", "турист", "мастер", "шебер", "детал", "маршрут", "задач", "есеп", "осталось", "қалды")) or word_count >= 18:
         modo_level: ModoLevel = "C"
-    elif any(k in txt for k in ("предварительно", "алдымен", "объясните", "түсіндір", "смешан", "аралас", "минут", "несколько", "и")):
+    elif any(
+        k in txt
+        for k in (
+            "предварительно",
+            "алдымен",
+            "объясните",
+            "түсіндір",
+            "смешан",
+            "аралас",
+            "минут",
+            "несколько",
+            "а также",
+            "және",
+            "сондай-ақ",
+        )
+    ):
         modo_level = "B"
     else:
         modo_level = "A"
@@ -217,11 +232,31 @@ def _extract_verified_numbers(
     }
 
 
+def _format_edition(edition: str | None, lang: LangCode) -> str:
+    if edition == "Edition_1":
+        return "1-басылым" if lang == "kz" else "Издание 1"
+    if edition == "Edition_2":
+        return "2-басылым" if lang == "kz" else "Издание 2"
+    return str(edition or "—")
+
+
+def _format_hours_ru(hours: int) -> str:
+    if hours % 10 == 1 and hours % 100 != 11:
+        return f"{hours} час"
+    if hours % 10 in (2, 3, 4) and hours % 100 not in (12, 13, 14):
+        return f"{hours} часа"
+    return f"{hours} часов"
+
+
 def _offline_methodologist_pack(
     lang: LangCode,
     v: dict,
     generated_at: str,
 ) -> MethodologistPackResponse:
+    delta_h = abs(int(v["target_hours_after"]) - int(v["target_hours_before"])) or 1
+    naive_label = _format_edition(v.get("naive_winner"), lang)
+    fair_label = _format_edition(v.get("fair_match_winner"), lang)
+
     small_note_ru = (
         f"Класс {v['small_sample_classes'][0]['class_name']} (ҚАЗ, n={v['small_sample_classes'][0]['n']} < 15, "
         f"{v['small_sample_classes'][0]['hours']} ч) выделен в отдельную страту с жёлтым светофором доверия."
@@ -237,9 +272,9 @@ def _offline_methodologist_pack(
 
     if lang == "kz":
         fairmatch_text = (
-            f"Шикі орташа бойынша {v['naive_winner']} алда көрінгенімен (Симпсон парадоксы), "
+            f"Шикі орташа бойынша {naive_label} алда көрінгенімен (Симпсон парадоксы), "
             f"FairMatch салыстыруында ({v['pair_ed1_class']} vs {v['pair_ed2_class']}, РУС, бірдей кіріс деңгейі және 4 сағат) "
-            f"{v['fair_match_winner']} +{v['pair_diff_gain']} балл артық өсім көрсетті "
+            f"{fair_label} +{v['pair_diff_gain']} балл артық өсім көрсетті "
             f"(+{v['pair_ed2_gain']} қарсы +{v['pair_ed1_gain']}, 95% СА: [{v['pair_ci_low']} .. {v['pair_ci_high']}]). {small_note_kz}"
             if v["pair_id"]
             else f"Салыстырмалы жұп табылмады. {small_note_kz}"
@@ -258,7 +293,7 @@ def _offline_methodologist_pack(
                 f"5-сыныптардағы (n={v['total_students']} оқушы, {v['total_classes']} сынып) диагностика қорытындысы бойынша "
                 f"{v['target_goal']} («{v['target_title_kz']}») мақсатын меңгеру үлесі небәрі {v['target_mastery_before']}% құрады "
                 f"(шекті мән ≥ {v['threshold']} балл). Бұл мақсат келесі 5.1.2.18 мақсаты үшін шешуші пререквизит болғандықтан, "
-                f"жалпы сағат бюджетін бұзбай ({v['total_hours_before']} сағ = {v['total_hours_after']} сағ) 1 қайталау сағатын қайта бөлу ұсынылады."
+                f"жалпы сағат бюджетін бұзбай ({v['total_hours_before']} сағ = {v['total_hours_after']} сағ) {delta_h} қайталау сағатын қайта бөлу ұсынылады."
             ),
             key_findings=[
                 f"Сыни аймақ: {v['target_goal']} мақсатын меңгеру — {v['target_mastery_before']}% (n={v['total_students']}), 5.1.2.18 тақырыбына домино әсері бар.",
@@ -267,7 +302,7 @@ def _offline_methodologist_pack(
             ],
             fairmatch_verdict=fairmatch_text,
             ktp_decision=(
-                f"Шешім (МЖМБС сақталған): {v['donor_goal']} тақырыбынан 1 сағат ({v['donor_hours_before']} → {v['donor_hours_after']} сағ; "
+                f"Шешім (МЖМБС сақталған): {v['donor_goal']} тақырыбынан {delta_h} сағат ({v['donor_hours_before']} → {v['donor_hours_after']} сағ; "
                 f"болжамды сақталу {v['donor_mastery_after']}%) {v['target_goal']} мақсатына берілсін ({v['target_hours_before']} → {v['target_hours_after']} сағ). "
                 f"Жалпы бөлім бюджеті өзгеріссіз: {v['total_hours_before']} сағ = {v['total_hours_after']} сағ. "
                 f"{v['target_goal']} бойынша болжамды меңгеру: {v['target_mastery_before']}% → {v['target_mastery_after']}% (+{v['target_students_gained']} оқушы)."
@@ -278,19 +313,19 @@ def _offline_methodologist_pack(
                 LessonStage(
                     time_range="0–10 мин",
                     title="Типтік қателерді экспресс-диагностикалау",
-                    modo_level="Уровень A (ББЖМ)",
+                    modo_level="A деңгейі (ББЖМ)",
                     activity="Ортақ бөлімге келтірмей тек бөлімдеріне қарап салыстыру қатесін анықтау (3/7 және 5/8 мысалдары арқылы).",
                 ),
                 LessonStage(
                     time_range="10–30 мин",
                     title="ЕКОБ алгоритмі және визуалды модельдеу (2-басылым әдістемесі)",
-                    modo_level="Уровень B (ББЖМ)",
+                    modo_level="B деңгейі (ББЖМ)",
                     activity="Жай бөлшектерді ортақ бөлімге келтірудің 3 қадамдық алгоритмін және 2 3/4 пен 2 5/6 аралас сандарын салыстыруды пысықтау.",
                 ),
                 LessonStage(
                     time_range="30–40 мин",
                     title="Мәтіндік қолданбалы есеп (оқу сауаттылығы фокус)",
-                    modo_level="Уровень C (ББЖМ)",
+                    modo_level="C деңгейі (ББЖМ)",
                     activity="Шартын талдау арқылы практикалық есепті шешу (екі шебердің өнімділігін бөлшектер арқылы салыстыру, ББЖМ-2024 ұсынымы).",
                 ),
                 LessonStage(
@@ -305,9 +340,9 @@ def _offline_methodologist_pack(
 
     # Russian official template
     fairmatch_text_ru = (
-        f"Хотя на сырых средних лидирует {v['naive_winner']} (эффект парадокса Симпсона), в режиме FairMatch "
+        f"Хотя на сырых средних лидирует {naive_label} (эффект парадокса Симпсона), в режиме FairMatch "
         f"(сопоставимая пара {v['pair_ed1_class']} vs {v['pair_ed2_class']}, язык РУС, равный вход ~47–48 б. и 4 ч) "
-        f"побеждает {v['fair_match_winner']}: прирост +{v['pair_ed2_gain']} против +{v['pair_ed1_gain']} б. "
+        f"побеждает {fair_label}: прирост +{v['pair_ed2_gain']} против +{v['pair_ed1_gain']} б. "
         f"(разница +{v['pair_diff_gain']} б., 95% ДИ [{v['pair_ci_low']} .. {v['pair_ci_high']}]). {small_note_ru}"
         if v["pair_id"]
         else f"Сопоставимая пара классов не сформирована. {small_note_ru}"
@@ -336,7 +371,7 @@ def _offline_methodologist_pack(
         ],
         fairmatch_verdict=fairmatch_text_ru,
         ktp_decision=(
-            f"Управленческое решение (баланс ГОСО сохранён): перенести 1 час повторения с освоенной темы-донора {v['donor_goal']} "
+            f"Управленческое решение (баланс ГОСО сохранён): перенести {_format_hours_ru(delta_h)} повторения с освоенной темы-донора {v['donor_goal']} "
             f"({v['donor_hours_before']} ч → {v['donor_hours_after']} ч; прогноз удержания {v['donor_mastery_after']}%) на критическую цель "
             f"{v['target_goal']} ({v['target_hours_before']} ч → {v['target_hours_after']} ч). Суммарный бюджет часов повторения неизменен: "
             f"{v['total_hours_before']} ч = {v['total_hours_after']} ч. Прогноз освоения {v['target_goal']}: "

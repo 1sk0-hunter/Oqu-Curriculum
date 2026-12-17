@@ -273,15 +273,16 @@ def _compute_pairs_and_winner(
                 winner = "Edition_2" if diff_gain > 0 else "Edition_1"
 
             eff_diff = round(c2.efficiency_per_hour - c1.efficiency_per_hour, 2)
+            p_str = "p < 0.001" if p_val_clean < 0.001 else f"p = {p_val_clean:.4f}"
             explanation_ru = (
                 f"Сопоставимая пара ({c1.language}): {c1.class_name} (Издание 1, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
                 f"и {c2.class_name} (Издание 2, вход {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
-                f"Разница прироста: {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], p={p_val_clean:.4f}."
+                f"Разница прироста: {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
             )
             explanation_kz = (
                 f"Салыстырмалы жұп ({c1.language}): {c1.class_name} (1-басылым, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
                 f"және {c2.class_name} (2-басылым, кіріс {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
-                f"Өсім айырмасы: {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], p={p_val_clean:.4f}."
+                f"Өсім айырмасы: {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
             )
 
             pairs.append(

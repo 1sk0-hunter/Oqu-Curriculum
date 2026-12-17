@@ -106,12 +106,16 @@ export function MethodologistMemo({
         <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Official Memo */}
           <div className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-5 lg:col-span-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="no-print flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
                 {pack.source === "gemini"
-                  ? "Gemini 2.5 Flash • Numeric Guard Verified"
-                  : "Offline Verified Shield • 0% Hallucinations"}
+                  ? isUiKz
+                    ? "Gemini 2.5 Flash • Стат. ядро тексерді"
+                    : "Gemini 2.5 Flash • Проверено стат. ядром"
+                  : isUiKz
+                  ? "Стат. ядро тексерді • Сандар 100% дәл"
+                  : "Проверено стат. ядром • Точность цифр 100%"}
               </span>
               <span className="num-tabular text-xs text-slate-500">{pack.generated_at}</span>
             </div>

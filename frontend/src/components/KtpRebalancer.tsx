@@ -1,4 +1,15 @@
-import { ArrowRightLeft, CheckCircle2, Info, RotateCcw, Sparkles } from "lucide-react";
+import { useState } from "react";
+import {
+  ArrowRightLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Info,
+  RotateCcw,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -31,7 +42,46 @@ export function KtpRebalancer({
   onAdjustHour,
   loading,
 }: KtpRebalancerProps) {
+  const [showBorderline, setShowBorderline] = useState(false);
   const isKz = uiLang === "kz";
+
+  function handleExportKtpCsv() {
+    const header = [
+      "goal_code",
+      "title",
+      "hours_before",
+      "hours_after",
+      "hours_diff",
+      "mastery_before_pct",
+      "mastery_after_pct",
+      "students_gained",
+    ];
+    const lines = [
+      header.join(","),
+      ...rebalance.goals_plan.map((g) => {
+        const title = (isKz ? g.title_kz : g.title_ru).replace(/"/g, '""');
+        return [
+          g.goal_code,
+          `"${title}"`,
+          g.hours_before,
+          g.hours_after,
+          g.hours_diff,
+          g.mastery_before,
+          g.mastery_after,
+          g.students_gained,
+        ].join(",");
+      }),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "oqupulse_ktp_plan.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   const targetRow =
     rebalance.goals_plan.find((g) => g.goal_code === rebalance.target_goal) ??
     rebalance.goals_plan[0];
@@ -95,6 +145,15 @@ export function KtpRebalancer({
             {isKz
               ? "Авто-оңтайландыру (+1 сағ 5.1.2.16-ға)"
               : "Авто-оптимизация (+1 ч на 5.1.2.16)"}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportKtpCsv}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            {isKz ? "КТЖ жүктеу (CSV)" : "Скачать КТП (CSV)"}
           </button>
 
           {isOptimized && (
@@ -342,6 +401,56 @@ export function KtpRebalancer({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Borderline Students Actionable List */}
+      {rebalance.borderline_students.length > 0 && (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Users className="h-4 w-4 shrink-0 text-brand-700" />
+              <span>
+                {isKz
+                  ? `Шекаралық топ: +1 сағ есебінен ${rebalance.borderline_students.length} оқушы шектен өтеді (${rebalance.deep_gap_count} оқушыға жеке консультация қажет)`
+                  : `Пограничная группа: ${rebalance.borderline_students.length} учеников перейдут порог на +1 ч (ещё ${rebalance.deep_gap_count} — на индивидуальную работу)`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowBorderline((v) => !v)}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-800 hover:bg-slate-50"
+            >
+              {showBorderline
+                ? isKz
+                  ? "Тізімді жасыру"
+                  : "Скрыть список"
+                : isKz
+                ? "Оқушылар тізімін ашу"
+                : "Показать список учеников"}
+              {showBorderline ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          {showBorderline && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {rebalance.borderline_students.map((st) => (
+                <span
+                  key={st.student_id}
+                  className="num-tabular inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-ink"
+                >
+                  <b className="text-brand-800">{st.student_id}</b>
+                  <span className="text-slate-500">({st.class_name})</span>
+                  <span>
+                    {st.post_before} → <b className="text-emerald-700">{st.post_after}</b>
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>

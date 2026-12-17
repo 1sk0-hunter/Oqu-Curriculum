@@ -92,11 +92,12 @@ def build_dataset(seed: int = 42) -> pd.DataFrame:
             return _clip_round(pre), _clip_round(post), 4
 
         if cls_name == "5В":
-            # 13 passing (66.5..82.5), 14 borderline just below threshold (58.5..59.8)
+            # 13 passing (67.2..82.0), 9 borderline (58.4..59.8), 5 deep-gap (51.2..55.6)
             # Mean post ~65.5, mean pre ~47.4 -> delta ~ +18.1!
-            borderline = np.linspace(58.5, 59.8, 14)
-            passing = np.linspace(66.5, 78.3, 13)
-            post = np.concatenate([borderline, passing])
+            borderline = np.linspace(58.4, 59.8, 9)
+            deep_gap = np.array([51.2, 52.6, 53.8, 54.7, 55.6])
+            passing = np.linspace(67.2, 82.0, 13)
+            post = np.concatenate([borderline, deep_gap, passing])
             rng.shuffle(post)
             post = _clip_round(post)
             pre = post - rng.normal(18.1, 4.2, size=n)
@@ -221,11 +222,15 @@ def verify_dataset_invariants(df: pd.DataFrame) -> None:
 
     # Check rebalance projection +1h to 5.1.2.16
     post_hat_list = []
-    for _, cls_df in g16.groupby("class_name"):
+    projected_5v = 0.0
+    for cls_name, cls_df in g16.groupby("class_name"):
         eff = max(cls_df["gain"].mean() / cls_df["actual_hours"].iloc[0], 0.5)
         p = cls_df["post_score"].to_numpy()
         p_hat = np.clip(p + 1.0 * 0.75 * eff * (1.0 - p / 115.0), 0.0, 100.0)
+        if cls_name == "5В":
+            projected_5v = float((p_hat >= 60.0).mean() * 100.0)
         post_hat_list.append(p_hat)
+    assert projected_5v < 95.0, f"Expected realistic 5В projected mastery < 95%, got {projected_5v:.1f}%"
     projected_16 = (np.concatenate(post_hat_list) >= 60.0).mean() * 100.0
     lift = projected_16 - mastery_16
     assert lift >= 15.0, f"Expected rebalance mastery lift >= 15pp, got {lift:.2f}pp ({mastery_16:.1f}% -> {projected_16:.1f}%)"

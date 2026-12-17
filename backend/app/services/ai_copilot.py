@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import re
 from typing import Literal
@@ -437,7 +437,8 @@ async def generate_methodologist_pack(
     rebalance: RebalanceResponse,
 ) -> MethodologistPackResponse:
     verified = _extract_verified_numbers(overview, comparison, rebalance)
-    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    kz_tz = timezone(timedelta(hours=5))
+    generated_at = datetime.now(kz_tz).strftime("%d.%m.%Y %H:%M (UTC+5)")
 
     if not _has_live_gemini():
         return _offline_methodologist_pack(lang, verified, generated_at)

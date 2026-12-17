@@ -256,6 +256,33 @@ export function App() {
         />
       </main>
 
+      <footer className="no-print mx-auto mt-10 max-w-6xl border-t border-slate-200 px-4 pt-5 text-xs text-slate-500 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            {uiLang === "kz"
+              ? "Дереккөздер: "
+              : "Нормативные источники: "}
+            <a
+              href="https://adilet.zan.kz/rus/docs/V2200029767"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-brand-700 underline-offset-2 hover:underline"
+            >
+              {uiLang === "kz"
+                ? "ҚР ОАМ № 399 бұйрығы (Әділет)"
+                : "Приказ МП РК № 399 (ИПС «Әділет»)"}
+            </a>
+            {" • "}
+            <span>
+              {uiLang === "kz"
+                ? "ББЖМ-2024 талдамалық есебі (Ы. Алтынсарин атындағы ҰБА / «Талдау»)"
+                : "Аналитический отчёт МОДО-2024 (НАО им. И. Алтынсарина / Центр «Талдау»)"}
+            </span>
+          </span>
+          <span className="font-medium text-slate-400">OquPulse • EdTech Case 02</span>
+        </div>
+      </footer>
+
       <TaskMapperDrawer
         open={tasksOpen}
         onClose={() => setTasksOpen(false)}

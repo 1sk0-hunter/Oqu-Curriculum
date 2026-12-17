@@ -60,6 +60,8 @@ def test_compare_editions_simpson_and_fairmatch(reset_store_after_test: TestClie
     assert pair["diff_gain"] > 5.0
     assert pair["diff_gain_ci_low"] > 0.0
     assert pair["p_value"] < 0.001
+    assert "p < 0.001" in pair["explanation_ru"]
+    assert "p=0.0000" not in pair["explanation_ru"]
     assert pair["traffic_light"] == "green"
 
     isolated = {c["class_name"]: c for c in data["isolated_classes"]}
@@ -97,6 +99,10 @@ def test_rebalance_invariant_and_projection(reset_store_after_test: TestClient) 
     assert by_code["5.1.2.17"]["hours_before"] == 3
     assert by_code["5.1.2.17"]["hours_after"] == 2
     assert by_code["5.1.2.17"]["mastery_after"] >= 85.0
+    assert len(data["borderline_students"]) == by_code["5.1.2.16"]["students_gained"]
+    assert data["deep_gap_count"] > 0
+    proj_by_cls = {c["class_name"]: c for c in data["target_class_projections"]}
+    assert proj_by_cls["5В"]["mastery_after"] < 95.0
 
     # Budget violation must be rejected with HTTP 400
     bad = client.post(

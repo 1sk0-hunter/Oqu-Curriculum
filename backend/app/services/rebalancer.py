@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import DEFAULT_MASTERY_THRESHOLD, REBALANCE_DIMINISHING_ALPHA
-from app.schemas import ClassProjectionRow, GoalRebalanceRow, RebalanceResponse
+from app.schemas import BorderlineStudent, ClassProjectionRow, GoalRebalanceRow, RebalanceResponse
 from app.services.stats_engine import classify_mastery_status
 
 
@@ -77,6 +77,8 @@ def compute_rebalance(
 
     goals_plan: list[GoalRebalanceRow] = []
     target_class_projections: list[ClassProjectionRow] = []
+    borderline_students: list[BorderlineStudent] = []
+    deep_gap_count = 0
 
     for code in ordered_codes:
         g_df = df[df["goal_code"] == code]
@@ -124,6 +126,21 @@ def compute_rebalance(
                         students_gained=gained_c,
                     )
                 )
+                s_ids = c_df["student_id"].tolist()
+                lang_str = str(c_df["language"].iloc[0])
+                for sid, p_old, p_new in zip(s_ids, post, post_hat):
+                    if p_old < threshold <= p_new:
+                        borderline_students.append(
+                            BorderlineStudent(
+                                student_id=str(sid),
+                                class_name=str(cls_name),
+                                language=lang_str,
+                                post_before=round(float(p_old), 1),
+                                post_after=round(float(p_new), 1),
+                            )
+                        )
+                    elif p_new < threshold:
+                        deep_gap_count += 1
 
         all_before = np.concatenate(post_before_all)
         all_after = np.concatenate(post_after_all)
@@ -150,6 +167,8 @@ def compute_rebalance(
             )
         )
 
+    borderline_students.sort(key=lambda s: (s.class_name, s.student_id))
+
     return RebalanceResponse(
         total_hours_before=total_before,
         total_hours_after=total_after,
@@ -160,6 +179,8 @@ def compute_rebalance(
         donor_goal=effective_donor,
         goals_plan=goals_plan,
         target_class_projections=target_class_projections,
+        borderline_students=borderline_students,
+        deep_gap_count=deep_gap_count,
         disclaimer_ru=(
             f"Ориентировочный сценарный прогноз на основе фактического КПД часа по классам "
             f"с коэффициентом убывающей отдачи α={REBALANCE_DIMINISHING_ALPHA}, а не безусловная гарантия."

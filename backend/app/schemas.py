@@ -216,6 +216,14 @@ class ClassProjectionRow(BaseModel):
     students_gained: int
 
 
+class BorderlineStudent(BaseModel):
+    student_id: str
+    class_name: str
+    language: str
+    post_before: float
+    post_after: float
+
+
 class RebalanceResponse(BaseModel):
     total_hours_before: int
     total_hours_after: int
@@ -226,6 +234,8 @@ class RebalanceResponse(BaseModel):
     donor_goal: str
     goals_plan: list[GoalRebalanceRow]
     target_class_projections: list[ClassProjectionRow]
+    borderline_students: list[BorderlineStudent] = Field(default_factory=list)
+    deep_gap_count: int = 0
     disclaimer_ru: str
     disclaimer_kz: str
 

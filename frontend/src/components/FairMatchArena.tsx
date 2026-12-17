@@ -20,7 +20,7 @@ import {
   YAxis,
 } from "recharts";
 import type { CompareEditionsResponse, GoalSummary, LangCode, TrafficLight } from "../types/api";
-import { formatEdition, formatEditionShort, formatHours } from "../utils/format";
+import { formatEdition, formatEditionShort, formatHours, formatPValue } from "../utils/format";
 
 interface FairMatchArenaProps {
   comparison: CompareEditionsResponse;
@@ -263,10 +263,10 @@ export function FairMatchArena({
         </div>
       ) : (
         <div className="mt-5 space-y-5">
-          {/* Simpson Reversal Banner */}
+          {/* Simpson Reversal Banner + Inline Naive->FairMatch Contrast */}
           {comparison.simpson_reversal_detected && mainPair && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-start gap-3">
                   <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
                   <div>
@@ -275,12 +275,22 @@ export function FairMatchArena({
                         ? `Қорытынды кері бұрылды (Симпсон парадоксы): FairMatch-те ${fairWinnerLabel} жеңді!`
                         : `Переворот вывода (Парадокс Симпсона): в FairMatch побеждает ${fairWinnerLabel}!`}
                     </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-emerald-900">
-                      {isKz ? mainPair.explanation_kz : mainPair.explanation_ru}
+                    <p className="mt-1 text-sm text-emerald-900">
+                      {isKz
+                        ? `${mainPair.edition_1_class.class_name} және ${mainPair.edition_2_class.class_name} сыныптарын бірдей жағдайда салыстырғанда ${fairWinnerLabel} +${mainPair.diff_gain} балл артық өсім берді.`
+                        : `При честном сравнении сопоставимых классов ${mainPair.edition_1_class.class_name} и ${mainPair.edition_2_class.class_name} (${mainPair.language}, 4 ч) ${fairWinnerLabel} даёт на +${mainPair.diff_gain} б. больше прироста.`}
                     </p>
                   </div>
                 </div>
-                {trafficBadge(comparison.overall_traffic_light, isKz)}
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  <span className="num-tabular whitespace-nowrap rounded-lg bg-rose-100/90 px-2.5 py-1.5 text-rose-900">
+                    {isKz ? "Шикі орташа:" : "Наивный Excel:"} {naiveWinnerLabel} ❌
+                  </span>
+                  <span className="text-emerald-700">→</span>
+                  <span className="num-tabular whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-emerald-900 ring-1 ring-emerald-300">
+                    FairMatch: {fairWinnerLabel} (+{mainPair.diff_gain} б.) ✅
+                  </span>
+                </div>
               </div>
             </div>
           )}
@@ -374,7 +384,7 @@ export function FairMatchArena({
                       {isKz ? "Бутстрап 95% СА (B=2000):" : "Bootstrap 95% ДИ разницы (B=2000):"}
                     </span>
                     <span className="num-tabular font-bold text-emerald-700">
-                      +{mainPair.diff_gain} {isKz ? "балл" : "б."} [+{mainPair.diff_gain_ci_low} .. +{mainPair.diff_gain_ci_high}] • p={mainPair.p_value.toFixed(4)}
+                      +{mainPair.diff_gain} {isKz ? "балл" : "б."} [+{mainPair.diff_gain_ci_low} .. +{mainPair.diff_gain_ci_high}] • {formatPValue(mainPair.p_value)}
                     </span>
                   </div>
                 </div>

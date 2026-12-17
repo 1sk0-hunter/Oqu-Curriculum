@@ -33,3 +33,8 @@ export function formatHoursWord(hours: number, lang: LangCode): string {
   if (abs % 10 >= 2 && abs % 10 <= 4 && (abs % 100 < 12 || abs % 100 > 14)) return `${hours} часа`;
   return `${hours} часов`;
 }
+
+export function formatPValue(p: number): string {
+  if (p < 0.001) return "p < 0.001";
+  return `p = ${p.toFixed(4)}`;
+}

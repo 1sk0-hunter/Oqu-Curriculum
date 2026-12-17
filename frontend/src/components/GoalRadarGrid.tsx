@@ -172,7 +172,7 @@ export function GoalRadarGrid({
             </span>
           </div>
           <p
-            className="mt-2 line-clamp-2 text-sm leading-snug opacity-90"
+            className="mt-2 text-sm leading-snug opacity-90"
             title={isKz ? lowestGoal.title_kz : lowestGoal.title_ru}
           >
             {isKz ? lowestGoal.title_kz : lowestGoal.title_ru}
@@ -304,7 +304,7 @@ export function GoalRadarGrid({
                       {isKz ? `${t.modo_level} деңгейі` : `Уровень ${t.modo_level}`}
                     </span>
                   </div>
-                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-700">
+                  <p className="mt-2 text-sm leading-relaxed text-slate-700">
                     {isKz ? t.task_text_kz : t.task_text_ru}
                   </p>
                 </div>

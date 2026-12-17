@@ -215,6 +215,14 @@ export interface ClassProjectionRow {
   students_gained: number;
 }
 
+export interface BorderlineStudent {
+  student_id: string;
+  class_name: string;
+  language: string;
+  post_before: number;
+  post_after: number;
+}
+
 export interface RebalanceResponse {
   total_hours_before: number;
   total_hours_after: number;
@@ -225,6 +233,8 @@ export interface RebalanceResponse {
   donor_goal: string;
   goals_plan: GoalRebalanceRow[];
   target_class_projections: ClassProjectionRow[];
+  borderline_students: BorderlineStudent[];
+  deep_gap_count: number;
   disclaimer_ru: string;
   disclaimer_kz: string;
 }

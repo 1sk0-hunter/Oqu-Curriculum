@@ -184,17 +184,44 @@ export function CsvInspectorModal({
         {/* Table */}
         <div className="flex-1 overflow-auto p-6">
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
-            <thead className="sticky top-0 bg-slate-100 text-xs font-semibold text-slate-600">
+            <thead className="sticky top-0 bg-slate-100 text-xs font-semibold text-slate-700">
               <tr>
-                <th className="px-3 py-2">student_id</th>
-                <th className="px-3 py-2">class_name</th>
-                <th className="px-3 py-2">language</th>
-                <th className="px-3 py-2">goal_code</th>
-                <th className="px-3 py-2">textbook_edition</th>
-                <th className="px-3 py-2">actual_hours</th>
-                <th className="px-3 py-2">review_hours_plan</th>
-                <th className="px-3 py-2">pre_score</th>
-                <th className="px-3 py-2">post_score</th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Оқушы" : "Ученик"}</div>
+                  <div className="font-normal text-slate-400">student_id</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Сынып" : "Класс"}</div>
+                  <div className="font-normal text-slate-400">class_name</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Тіл" : "Язык"}</div>
+                  <div className="font-normal text-slate-400">language</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "ҮОБ коды" : "Код ТУП"}</div>
+                  <div className="font-normal text-slate-400">goal_code</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Басылым" : "Издание"}</div>
+                  <div className="font-normal text-slate-400">textbook_edition</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Нақты сағ." : "Факт. ч"}</div>
+                  <div className="font-normal text-slate-400">actual_hours</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Қайт. сағ." : "План повт."}</div>
+                  <div className="font-normal text-slate-400">review_hours_plan</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Кіріс" : "Вход"}</div>
+                  <div className="font-normal text-slate-400">pre_score</div>
+                </th>
+                <th className="px-3 py-2.5">
+                  <div>{isKz ? "Қорытынды" : "Итог"}</div>
+                  <div className="font-normal text-slate-400">post_score</div>
+                </th>
               </tr>
             </thead>
             <tbody className="num-tabular divide-y divide-slate-100">

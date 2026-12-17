@@ -21,15 +21,15 @@ export function MethodologistMemo({
   const isUiKz = uiLang === "kz";
 
   return (
-    <section className="print-only-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="print-only-card rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+          <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
             {isUiKz
               ? "Әдіскер папкасы • ИИ + Ресми норматив"
               : "Пакет методиста • ИИ-генерация по проверенным числам"}
           </span>
-          <h2 className="mt-0.5 text-lg font-extrabold text-slate-900">
+          <h2 className="mt-0.5 text-xl font-extrabold text-ink">
             {isUiKz
               ? "Педкеңеске арналған жазба және 45-минуттық сабақ жоспары"
               : "Аналитическая записка для педсовета и план 45-минутного урока"}
@@ -42,8 +42,8 @@ export function MethodologistMemo({
               type="button"
               disabled={loading}
               onClick={() => onMemoLangChange("ru")}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
-                memoLang === "ru" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"
+              className={`whitespace-nowrap rounded-md px-3 py-1.5 transition ${
+                memoLang === "ru" ? "bg-white text-brand-800 shadow-sm" : "text-slate-600"
               }`}
             >
               Записка (РУС)
@@ -52,8 +52,8 @@ export function MethodologistMemo({
               type="button"
               disabled={loading}
               onClick={() => onMemoLangChange("kz")}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
-                memoLang === "kz" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"
+              className={`whitespace-nowrap rounded-md px-3 py-1.5 transition ${
+                memoLang === "kz" ? "bg-white text-brand-800 shadow-sm" : "text-slate-600"
               }`}
             >
               Жазба (ҚАЗ)
@@ -64,9 +64,9 @@ export function MethodologistMemo({
             type="button"
             disabled={loading}
             onClick={() => onGenerate(memoLang)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-4 w-4 shrink-0" />
             {loading
               ? isUiKz
                 ? "Құрастырылуда..."
@@ -86,7 +86,7 @@ export function MethodologistMemo({
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-4 w-4 shrink-0" />
               {isUiKz ? "Басып шығару / PDF" : "Печать / PDF"}
             </button>
           )}
@@ -94,74 +94,74 @@ export function MethodologistMemo({
       </div>
 
       {!pack ? (
-        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 py-8 text-center">
-          <FileText className="h-8 w-8 text-indigo-400" />
-          <p className="mt-2 max-w-md text-xs text-slate-600">
+        <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center">
+          <FileText className="h-8 w-8 text-brand-600" />
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-600">
             {isUiKz
               ? "Түймені бассаңыз, жүйе ҚР ОАМ №399 бұйрығы мен ББЖМ-2024 есебіне сілтеме жасай отырып, тексерілген сандар негізінде ресми жазба мен сабақ жоспарын дайындайды."
               : "Нажмите кнопку выше, чтобы мгновенно сформировать официальную служебную записку для педсовета (со ссылками на Приказ МП РК № 399 и отчёт МОДО-2024) и план перенесённого 45-минутного урока."}
           </p>
         </div>
       ) : (
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Official Memo */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 lg:col-span-6">
+          <div className="space-y-3.5 rounded-xl border border-slate-200 bg-slate-50/60 p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                <ShieldCheck className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
                 {pack.source === "gemini"
                   ? "Gemini 2.5 Flash • Numeric Guard Verified"
                   : "Offline Verified Shield • 0% Hallucinations"}
               </span>
-              <span className="font-mono-num text-[11px] text-slate-400">{pack.generated_at}</span>
+              <span className="num-tabular text-xs text-slate-500">{pack.generated_at}</span>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] font-medium text-slate-600">
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs font-medium leading-relaxed text-slate-600">
               {pack.normative_header}
             </div>
 
-            <h3 className="text-base font-extrabold text-slate-900">{pack.memo_title}</h3>
-            <p className="text-xs leading-relaxed text-slate-700">{pack.memo_summary}</p>
+            <h3 className="text-base font-extrabold leading-snug text-ink">{pack.memo_title}</h3>
+            <p className="text-sm leading-relaxed text-slate-700">{pack.memo_summary}</p>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {pack.key_findings.map((item, idx) => (
                 <div
                   key={idx}
-                  className="rounded-lg bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200/70"
+                  className="rounded-lg bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-700 ring-1 ring-slate-200/80"
                 >
                   {item}
                 </div>
               ))}
             </div>
 
-            <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 text-xs font-medium text-indigo-950">
+            <div className="rounded-xl border border-brand-200 bg-brand-50/70 p-3.5 text-sm font-medium leading-relaxed text-ink">
               {pack.ktp_decision}
             </div>
           </div>
 
           {/* 45-Minute Remedial Lesson Plan */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-6">
+          <div className="space-y-3.5 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-6">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-indigo-600" />
-              <h3 className="text-base font-extrabold text-slate-900">{pack.lesson_title}</h3>
+              <Clock className="h-5 w-5 shrink-0 text-brand-700" />
+              <h3 className="text-base font-extrabold leading-snug text-ink">{pack.lesson_title}</h3>
             </div>
-            <p className="text-xs font-medium text-slate-600">{pack.lesson_goal}</p>
+            <p className="text-sm font-medium leading-relaxed text-slate-600">{pack.lesson_goal}</p>
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {pack.lesson_stages.map((st, idx) => (
-                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <span className="font-mono-num shrink-0 whitespace-nowrap rounded bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span className="num-tabular shrink-0 whitespace-nowrap rounded-md bg-brand-700 px-2.5 py-0.5 text-xs font-bold text-white">
                         {st.time_range}
                       </span>
-                      <span className="text-xs font-bold leading-snug text-slate-900">{st.title}</span>
+                      <span className="text-sm font-bold leading-snug text-ink">{st.title}</span>
                     </div>
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200">
                       {st.modo_level}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{st.activity}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{st.activity}</p>
                 </div>
               ))}
             </div>

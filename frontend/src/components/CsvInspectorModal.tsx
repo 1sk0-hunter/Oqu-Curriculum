@@ -82,16 +82,18 @@ export function CsvInspectorModal({
   }
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
+    <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
       <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+            <FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-700" />
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">
-                {isKz ? "Диагностика деректерінің CSV-инспекторы" : "Live CSV Инспектор и загрузка данных"}
+              <h3 className="text-base font-extrabold text-ink">
+                {isKz
+                  ? "Диагностика деректерінің CSV-инспекторы"
+                  : "Live CSV Инспектор и загрузка данных"}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="num-tabular text-xs text-slate-500">
                 {preview
                   ? isKz
                     ? `${preview.source_name} • ${preview.quality.rows} ішінен ${preview.total_matching_rows} жол • ${preview.quality.students} оқушы`
@@ -104,19 +106,19 @@ export function CsvInspectorModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={classFilter}
               onChange={(e) => setClassFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
             >
               <option value="">{isKz ? "Барлық сыныптар" : "Все классы"}</option>
               {preview?.quality.classes.map((c) => (
@@ -129,7 +131,7 @@ export function CsvInspectorModal({
             <select
               value={goalFilter}
               onChange={(e) => setGoalFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
             >
               <option value="">{isKz ? "Барлық мақсаттар" : "Все цели"}</option>
               {preview?.quality.goals.map((g) => (
@@ -145,12 +147,12 @@ export function CsvInspectorModal({
               href={getDatasetDownloadUrl()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-4 w-4 shrink-0" />
               {isKz ? "CSV жүктеу" : "Скачать CSV"}
             </a>
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700">
-              <Upload className="h-3.5 w-3.5" />
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-800">
+              <Upload className="h-4 w-4 shrink-0" />
               {busy ? "..." : isKz ? "Өз CSV жүктеу" : "Загрузить свой CSV"}
               <input
                 type="file"
@@ -165,48 +167,48 @@ export function CsvInspectorModal({
               type="button"
               disabled={busy}
               onClick={handleReset}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4 shrink-0" />
               {isKz ? "Демоға қайтару" : "Сбросить к демо"}
             </button>
           </div>
         </div>
 
         {errorMsg && (
-          <div className="mx-5 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+          <div className="mx-6 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-800">
             {errorMsg}
           </div>
         )}
 
         {/* Table */}
-        <div className="flex-1 overflow-auto p-5">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 bg-slate-100 text-slate-600">
+        <div className="flex-1 overflow-auto p-6">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead className="sticky top-0 bg-slate-100 text-xs font-semibold text-slate-600">
               <tr>
-                <th className="px-2.5 py-2">student_id</th>
-                <th className="px-2.5 py-2">class_name</th>
-                <th className="px-2.5 py-2">language</th>
-                <th className="px-2.5 py-2">goal_code</th>
-                <th className="px-2.5 py-2">textbook_edition</th>
-                <th className="px-2.5 py-2">actual_hours</th>
-                <th className="px-2.5 py-2">review_hours_plan</th>
-                <th className="px-2.5 py-2">pre_score</th>
-                <th className="px-2.5 py-2">post_score</th>
+                <th className="px-3 py-2">student_id</th>
+                <th className="px-3 py-2">class_name</th>
+                <th className="px-3 py-2">language</th>
+                <th className="px-3 py-2">goal_code</th>
+                <th className="px-3 py-2">textbook_edition</th>
+                <th className="px-3 py-2">actual_hours</th>
+                <th className="px-3 py-2">review_hours_plan</th>
+                <th className="px-3 py-2">pre_score</th>
+                <th className="px-3 py-2">post_score</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-mono-num">
+            <tbody className="num-tabular divide-y divide-slate-100">
               {preview?.rows.map((r, i) => (
                 <tr key={i} className="hover:bg-slate-50">
-                  <td className="px-2.5 py-1.5">{r.student_id}</td>
-                  <td className="px-2.5 py-1.5 font-sans font-semibold">{r.class_name}</td>
-                  <td className="px-2.5 py-1.5">{r.language}</td>
-                  <td className="px-2.5 py-1.5 font-bold text-indigo-700">{r.goal_code}</td>
-                  <td className="px-2.5 py-1.5">{r.textbook_edition}</td>
-                  <td className="px-2.5 py-1.5">{r.actual_hours}</td>
-                  <td className="px-2.5 py-1.5">{r.review_hours_plan}</td>
-                  <td className="px-2.5 py-1.5">{r.pre_score}</td>
-                  <td className="px-2.5 py-1.5 font-bold">{r.post_score}</td>
+                  <td className="px-3 py-2">{r.student_id}</td>
+                  <td className="px-3 py-2 font-semibold">{r.class_name}</td>
+                  <td className="px-3 py-2">{r.language}</td>
+                  <td className="code-chip px-3 py-2 font-bold text-brand-800">{r.goal_code}</td>
+                  <td className="px-3 py-2">{r.textbook_edition}</td>
+                  <td className="px-3 py-2">{r.actual_hours}</td>
+                  <td className="px-3 py-2">{r.review_hours_plan}</td>
+                  <td className="px-3 py-2">{r.pre_score}</td>
+                  <td className="px-3 py-2 font-bold">{r.post_score}</td>
                 </tr>
               ))}
             </tbody>

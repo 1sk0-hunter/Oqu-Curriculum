@@ -185,7 +185,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
+    <div className="min-h-screen bg-canvas pb-20">
       <HeaderBar
         uiLang={uiLang}
         onLangChange={setUiLang}
@@ -199,7 +199,7 @@ export function App() {
         onJumpStep={handleJumpStep}
       />
 
-      <main className="mx-auto mt-6 max-w-7xl space-y-6 px-4 sm:px-6">
+      <main className="mx-auto mt-6 max-w-6xl space-y-8 px-4 sm:px-6">
         {error && (
           <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
             <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />

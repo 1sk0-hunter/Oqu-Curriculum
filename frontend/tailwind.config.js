@@ -4,8 +4,21 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+        sans: ['"Inter"', "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
         mono: ['"JetBrains Mono"', "monospace"],
+      },
+      colors: {
+        brand: {
+          50: "#F0FDFA",
+          100: "#CCFBF1",
+          200: "#99F6E4",
+          600: "#0D9488",
+          700: "#0F766E",
+          800: "#115E59",
+          900: "#134E4A",
+        },
+        canvas: "#F7F8F7",
+        ink: "#111827",
       },
     },
   },

@@ -444,3 +444,47 @@ def test_hungarian_optimal_matching_and_multipair_loco(reset_store_after_test: T
     assert loco_by_drop["5Е"]["verdict_stable"] is True
     assert loco_by_drop["5Е"]["diff_gain"] is not None
     assert loco_by_drop["5Е"]["ci_low"] > 0.0
+
+
+def test_excel_roundtrip_live_score_edit_and_teaching_groups(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+
+    # 1. Teaching groups for 5.1.2.16 must partition all 92 students into 3 groups + 3 steps
+    tg = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60")
+    assert tg.status_code == 200
+    tg_data = tg.json()
+    assert tg_data["total_students"] == 92
+    assert len(tg_data["groups"]) == 3
+    assert sum(g["count"] for g in tg_data["groups"]) == 92
+    assert len(tg_data["steps"]) == 3
+
+    # 2. Download Excel (.xlsx) and re-upload it seamlessly
+    xlsx_dl = client.get("/api/v1/dataset/download-xlsx")
+    assert xlsx_dl.status_code == 200
+    assert len(xlsx_dl.content) > 1000
+    xlsx_up = client.post(
+        "/api/v1/dataset/upload",
+        files={
+            "file": (
+                "school_grades.xlsx",
+                xlsx_dl.content,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert xlsx_up.status_code == 200
+    assert xlsx_up.json()["rows"] == 460
+
+    # 3. Live edit a student score and verify recalculation
+    first_student = tg_data["groups"][0]["students"][0]["student_id"]
+    patch_res = client.patch(
+        "/api/v1/dataset/row",
+        json={"student_id": first_student, "goal_code": "5.1.2.16", "pre_score": 55.0, "post_score": 88.0},
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["row"]["post_score"] == 88.0
+
+    tg_after = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60").json()
+    mastered_before = next(g["count"] for g in tg_data["groups"] if g["group_key"] == "mastered")
+    mastered_after = next(g["count"] for g in tg_after["groups"] if g["group_key"] == "mastered")
+    assert mastered_after == mastered_before + 1

@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { Download, FileSpreadsheet, RotateCcw, Upload, X } from "lucide-react";
+import { Check, Download, FileSpreadsheet, RotateCcw, Upload, X } from "lucide-react";
 import {
   fetchDatasetPreview,
   getDatasetDownloadUrl,
+  getDatasetDownloadXlsxUrl,
   resetDatasetCsv,
+  updateDatasetRow,
   uploadDatasetCsv,
 } from "../api/client";
 import type { DatasetPreviewResponse, LangCode } from "../types/api";
+import { formatShortGoalName } from "../utils/format";
 
 interface CsvInspectorModalProps {
   open: boolean;
@@ -26,6 +29,8 @@ export function CsvInspectorModal({
   const [classFilter, setClassFilter] = useState("");
   const [goalFilter, setGoalFilter] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Record<string, { pre: string; post: string }>>({});
   const [busy, setBusy] = useState(false);
 
   async function loadPreview(cFilter = classFilter, gFilter = goalFilter) {
@@ -81,6 +86,44 @@ export function CsvInspectorModal({
     }
   }
 
+  async function handleSaveRow(row: Record<string, string | number>) {
+    const key = `${row.student_id}__${row.goal_code}`;
+    const draft = edits[key];
+    if (!draft) return;
+    const preVal = Number(draft.pre);
+    const postVal = Number(draft.post);
+    if (Number.isNaN(preVal) || Number.isNaN(postVal) || preVal < 0 || preVal > 100 || postVal < 0 || postVal > 100) {
+      setErrorMsg(isKz ? "Балл 0 мен 100 аралығында болуы керек." : "Баллы должны быть от 0 до 100.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await updateDatasetRow({
+        student_id: String(row.student_id),
+        goal_code: String(row.goal_code),
+        pre_score: preVal,
+        post_score: postVal,
+      });
+      setEdits((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setSavedNotice(
+        isKz
+          ? `${row.student_id} (${row.class_name}) жаңартылды — барлық есеп қайта есептелді!`
+          : `Баллы ${row.student_id} (${row.class_name}) обновлены — все показатели пересчитаны!`
+      );
+      await loadPreview();
+      onDatasetChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to save score");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
       <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-2xl">
@@ -90,8 +133,8 @@ export function CsvInspectorModal({
             <div>
               <h3 className="text-base font-extrabold text-ink">
                 {isKz
-                  ? "Диагностика деректерінің CSV-инспекторы"
-                  : "Live CSV Инспектор и загрузка данных"}
+                  ? "Сынып журналы және Excel / CSV жүктеу"
+                  : "Живой журнал оценок и загрузка Excel / CSV"}
               </h3>
               <p className="num-tabular text-xs text-slate-500">
                 {preview
@@ -144,19 +187,27 @@ export function CsvInspectorModal({
 
           <div className="flex flex-wrap items-center gap-2">
             <a
+              href={getDatasetDownloadXlsxUrl()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            >
+              <Download className="h-4 w-4 shrink-0" />
+              {isKz ? "Excel (.xlsx)" : "Скачать Excel (.xlsx)"}
+            </a>
+
+            <a
               href={getDatasetDownloadUrl()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <Download className="h-4 w-4 shrink-0" />
-              {isKz ? "CSV жүктеу" : "Скачать CSV"}
+              CSV
             </a>
 
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-800">
               <Upload className="h-4 w-4 shrink-0" />
-              {busy ? "..." : isKz ? "Өз CSV жүктеу" : "Загрузить свой CSV"}
+              {busy ? "..." : isKz ? "Excel / CSV жүктеу" : "Загрузить Excel / CSV"}
               <input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".xlsx,.xls,.csv,text/csv"
                 className="hidden"
                 disabled={busy}
                 onChange={handleUpload}
@@ -177,9 +228,15 @@ export function CsvInspectorModal({
 
         <div className="border-b border-slate-100 bg-brand-50/40 px-6 py-2 text-xs font-medium text-slate-600">
           {isKz
-            ? "Құпиялылық: тек дербес дерексіз оқушы ID-лерін (мысалы, S001) жүктеңіз — ТАӘ, ЖСН және басқа жеке деректерсіз."
-            : "Конфиденциальность: загружайте только обезличенные ID учеников (например, S001) — без ФИО, ИИН и персональных данных."}
+            ? "Кеңес: кез келген оқушының балын кестеде тікелей өзгертіп ✓ басыңыз — барлық бет бірден қайта есептеледі. Тек дербес дерексіз ID жүктеңіз."
+            : "Совет: измените балл любого ученика прямо в таблице и нажмите ✓ — весь сайт сразу пересчитается. Загружайте только обезличенные ID (без ФИО и ИИН)."}
         </div>
+
+        {savedNotice && (
+          <div className="mx-6 mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
+            {savedNotice}
+          </div>
+        )}
 
         {errorMsg && (
           <div className="mx-6 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-800">
@@ -222,28 +279,80 @@ export function CsvInspectorModal({
                 </th>
                 <th className="px-3 py-2.5">
                   <div>{isKz ? "Кіріс" : "Вход"}</div>
-                  <div className="font-normal text-slate-400">pre_score</div>
                 </th>
                 <th className="px-3 py-2.5">
                   <div>{isKz ? "Қорытынды" : "Итог"}</div>
-                  <div className="font-normal text-slate-400">post_score</div>
                 </th>
+                <th className="px-3 py-2.5 text-right">{isKz ? "Сақтау" : "Правка"}</th>
               </tr>
             </thead>
             <tbody className="num-tabular divide-y divide-slate-100">
-              {preview?.rows.map((r, i) => (
+              {preview?.rows.map((r, i) => {
+                const key = `${r.student_id}__${r.goal_code}`;
+                const draft = edits[key];
+                const isDirty = Boolean(draft);
+                return (
                 <tr key={i} className="hover:bg-slate-50">
-                  <td className="px-3 py-2">{r.student_id}</td>
+                  <td className="px-3 py-2 font-medium">{r.student_id}</td>
                   <td className="px-3 py-2 font-semibold">{r.class_name}</td>
                   <td className="px-3 py-2">{r.language}</td>
-                  <td className="code-chip px-3 py-2 font-bold text-brand-800">{r.goal_code}</td>
+                  <td className="px-3 py-2">
+                    <div className="font-semibold text-ink">
+                      {formatShortGoalName(String(r.goal_code), uiLang)}
+                    </div>
+                    <div className="code-chip text-xs text-slate-400">{r.goal_code}</div>
+                  </td>
                   <td className="px-3 py-2">{r.textbook_edition}</td>
                   <td className="px-3 py-2">{r.actual_hours}</td>
                   <td className="px-3 py-2">{r.review_hours_plan}</td>
-                  <td className="px-3 py-2">{r.pre_score}</td>
-                  <td className="px-3 py-2 font-bold">{r.post_score}</td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={draft ? draft.pre : String(r.pre_score)}
+                      onChange={(e) =>
+                        setEdits((prev) => ({
+                          ...prev,
+                          [key]: { pre: e.target.value, post: prev[key]?.post ?? String(r.post_score) },
+                        }))
+                      }
+                      className="num-tabular w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-ink focus:border-brand-600 focus:outline-none"
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={draft ? draft.post : String(r.post_score)}
+                      onChange={(e) =>
+                        setEdits((prev) => ({
+                          ...prev,
+                          [key]: { pre: prev[key]?.pre ?? String(r.pre_score), post: e.target.value },
+                        }))
+                      }
+                      className="num-tabular w-16 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-ink focus:border-brand-600 focus:outline-none"
+                    />
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {isDirty && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleSaveRow(r)}
+                        className="inline-flex items-center gap-1 rounded-md bg-brand-700 px-2 py-1 text-xs font-bold text-white hover:bg-brand-800"
+                        title={isKz ? "Сақтау" : "Сохранить баллы"}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

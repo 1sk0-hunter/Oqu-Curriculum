@@ -23,9 +23,14 @@ from app.schemas import (
     OverviewResponse,
     RebalanceRequest,
     RebalanceResponse,
+    RowUpdateRequest,
     TaskItem,
     TaskMapRequest,
     TaskMapResponse,
+    TeachingGroup,
+    TeachingGroupStudent,
+    TeachingGroupsResponse,
+    TeachingStep,
 )
 from app.services.ai_copilot import generate_methodologist_pack, map_task_to_tup
 from app.services.data_guard import DataValidationError, DatasetStore
@@ -190,6 +195,145 @@ def download_dataset() -> Response:
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{store.active_source_name}"'},
+    )
+
+
+@app.get("/api/v1/dataset/download-xlsx")
+def download_dataset_xlsx() -> Response:
+    xlsx_bytes = store.to_xlsx_bytes()
+    base_name = store.active_source_name.rsplit(".", 1)[0]
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{base_name}.xlsx"'},
+    )
+
+
+@app.patch("/api/v1/dataset/row")
+def patch_dataset_row(req: RowUpdateRequest) -> dict:
+    try:
+        updated = store.update_row_scores(
+            student_id=req.student_id,
+            goal_code=req.goal_code,
+            pre_score=req.pre_score,
+            post_score=req.post_score,
+        )
+        return {"status": "updated", "row": updated}
+    except DataValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/teaching-groups", response_model=TeachingGroupsResponse)
+def get_teaching_groups(
+    goal_code: str = Query(default="5.1.2.16"),
+    threshold: float = Query(default=DEFAULT_MASTERY_THRESHOLD, ge=40.0, le=85.0),
+    class_name: Optional[str] = Query(default=None),
+) -> TeachingGroupsResponse:
+    g_df = store.active_df[store.active_df["goal_code"] == goal_code]
+    if class_name:
+        g_df = g_df[g_df["class_name"] == class_name]
+    if g_df.empty:
+        raise HTTPException(status_code=400, detail=f"No records found for goal '{goal_code}'.")
+
+    goals_by_code = {g["code"]: g for g in store.tup_meta.get("goals", [])}
+    g_info = goals_by_code.get(
+        goal_code,
+        {"title_ru": f"Тема {goal_code}", "title_kz": f"{goal_code} тақырыбы"},
+    )
+
+    border_low = max(0.0, threshold - 10.0)
+    total_n = int(len(g_df))
+
+    def _to_students(sub) -> list[TeachingGroupStudent]:
+        return [
+            TeachingGroupStudent(
+                student_id=str(r["student_id"]),
+                class_name=str(r["class_name"]),
+                language=str(r["language"]),
+                pre_score=round(float(r["pre_score"]), 1),
+                post_score=round(float(r["post_score"]), 1),
+            )
+            for _, r in sub.sort_values(["post_score", "student_id"]).iterrows()
+        ]
+
+    found_df = g_df[g_df["post_score"] < border_low]
+    border_df = g_df[(g_df["post_score"] >= border_low) & (g_df["post_score"] < threshold)]
+    mast_df = g_df[g_df["post_score"] >= threshold]
+
+    groups = [
+        TeachingGroup(
+            group_key="foundation",
+            label_ru="Нужна опора и база",
+            label_kz="Негізгі тірек қажет",
+            range_label=f"< {int(border_low)}",
+            count=int(len(found_df)),
+            share_pct=round(len(found_df) / total_n * 100.0, 1),
+            action_ru="Индивидуальная карточка с визуальными полосками долей и пошаговым алгоритмом НОЗ.",
+            action_kz="Үлестердің көрнекі сызбасы және ЕКОБ қадамдық алгоритмі бар жеке карточка.",
+            sample_task_ru="Сравните 3/7 и 5/8: сначала найдите общий знаменатель (56), затем сравните числители.",
+            sample_task_kz="3/7 және 5/8 бөлшектерін салыстырыңыз: алдымен ортақ бөлімді (56) табыңыз.",
+            students=_to_students(found_df),
+        ),
+        TeachingGroup(
+            group_key="borderline",
+            label_ru="Пограничная зона (приоритет +1 ч)",
+            label_kz="Шекаралық аймақ (+1 сағ басымдық)",
+            range_label=f"{int(border_low)}–{int(threshold) - 1}",
+            count=int(len(border_df)),
+            share_pct=round(len(border_df) / total_n * 100.0, 1),
+            action_ru="Парная отработка 3-шагового алгоритма и сравнение смешанных чисел — высокий шанс закрыть пробел за 1 урок.",
+            action_kz="3 қадамдық алгоритмді жұппен пысықтау және аралас сандарды салыстыру — 1 сабақта олқылықты жабу мүмкіндігі жоғары.",
+            sample_task_ru="Сравните смешанные числа 2 3/4 и 2 5/6, приведя дробные части к общему знаменателю 12.",
+            sample_task_kz="2 3/4 және 2 5/6 аралас сандарын бөлшек бөліктерін 12 ортақ бөліміне келтіріп салыстырыңыз.",
+            students=_to_students(border_df),
+        ),
+        TeachingGroup(
+            group_key="mastered",
+            label_ru="Уверенно освоили",
+            label_kz="Сенімді меңгерді",
+            range_label=f"≥ {int(threshold)}",
+            count=int(len(mast_df)),
+            share_pct=round(len(mast_df) / total_n * 100.0, 1),
+            action_ru="Прикладные текстовые задачи на сравнение долей и роль наставника в паре.",
+            action_kz="Үлестерді салыстыруға арналған мәтіндік қолданбалы есептер және жұптағы тәлімгер рөлі.",
+            sample_task_ru="Первый мастер выполнил 7/12 заказа, второй — 5/8. Кто выполнил большую часть и на сколько?",
+            sample_task_kz="Бірінші шебер тапсырыстың 7/12 бөлігін, екіншісі 5/8 бөлігін орындады. Кім артық орындады?",
+            students=_to_students(mast_df),
+        ),
+    ]
+
+    steps = [
+        TeachingStep(
+            step_num=1,
+            title_ru="Снять главную ошибку (0–10 мин)",
+            title_kz="Басты қатені жою (0–10 мин)",
+            desc_ru="Показать на полоске, почему 3/7 < 5/8 и нельзя сравнивать дроби просто «у кого знаменатель больше».",
+            desc_kz="Неліктен бөлшектерді тек бөліміне қарап салыстыруға болмайтынын көрнекі жолақта көрсету (3/7 < 5/8).",
+        ),
+        TeachingStep(
+            step_num=2,
+            title_ru="Отработать 3-шаговый алгоритм (10–25 мин)",
+            title_kz="3 қадамдық алгоритмді пысықтау (10–25 мин)",
+            desc_ru="Шаг 1: найти общий знаменатель → Шаг 2: домножить числители → Шаг 3: сравнить готовые дроби и смешанные числа.",
+            desc_kz="1-қадам: ортақ бөлім табу → 2-қадам: алымдарды көбейту → 3-қадам: бөлшектер мен аралас сандарды салыстыру.",
+        ),
+        TeachingStep(
+            step_num=3,
+            title_ru="Закрепить на 3 группах и коротком срезе (25–45 мин)",
+            title_kz="3 топта бекіту және шағын тексеру (25–45 мин)",
+            desc_ru="Раздать дифференцированные карточки по 3 группам выше и в конце урока провести мини-проверку из 3 примеров.",
+            desc_kz="Жоғарыдағы 3 топқа сараланған тапсырмалар беріп, сабақ соңында 3 мысалдан тұратын шағын тексеру өткізу.",
+        ),
+    ]
+
+    return TeachingGroupsResponse(
+        goal_code=goal_code,
+        goal_title_ru=g_info["title_ru"],
+        goal_title_kz=g_info["title_kz"],
+        threshold=threshold,
+        total_students=total_n,
+        groups=groups,
+        steps=steps,
     )
 
 

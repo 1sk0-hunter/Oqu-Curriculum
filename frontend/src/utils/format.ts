@@ -38,3 +38,24 @@ export function formatPValue(p: number): string {
   if (p < 0.001) return "p < 0.001";
   return `p = ${p.toFixed(4)}`;
 }
+
+const SHORT_GOAL_RU: Record<string, string> = {
+  "5.1.2.14": "Сокращение дробей",
+  "5.1.2.15": "Общий знаменатель",
+  "5.1.2.16": "Сравнение дробей",
+  "5.1.2.17": "Сложение (один знаменатель)",
+  "5.1.2.18": "Сложение (разные знаменатели)",
+};
+
+const SHORT_GOAL_KZ: Record<string, string> = {
+  "5.1.2.14": "Бөлшектерді қысқарту",
+  "5.1.2.15": "Жаңа бөлімге келтіру",
+  "5.1.2.16": "Бөлшектерді салыстыру",
+  "5.1.2.17": "Бірдей бөліммен қосу",
+  "5.1.2.18": "Әртүрлі бөліммен қосу",
+};
+
+export function formatShortGoalName(code: string, lang: LangCode, fallback?: string): string {
+  const map = lang === "kz" ? SHORT_GOAL_KZ : SHORT_GOAL_RU;
+  return map[code] ?? fallback ?? code;
+}

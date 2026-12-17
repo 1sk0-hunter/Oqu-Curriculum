@@ -336,3 +336,50 @@ class DatasetPreviewResponse(BaseModel):
     quality: DataQualityReport
     total_matching_rows: int
     rows: list[dict]
+
+
+class RowUpdateRequest(BaseModel):
+    student_id: str
+    goal_code: str
+    pre_score: float = Field(ge=0.0, le=100.0)
+    post_score: float = Field(ge=0.0, le=100.0)
+
+
+class TeachingGroupStudent(BaseModel):
+    student_id: str
+    class_name: str
+    language: str
+    pre_score: float
+    post_score: float
+
+
+class TeachingGroup(BaseModel):
+    group_key: Literal["foundation", "borderline", "mastered"]
+    label_ru: str
+    label_kz: str
+    range_label: str
+    count: int
+    share_pct: float
+    action_ru: str
+    action_kz: str
+    sample_task_ru: str
+    sample_task_kz: str
+    students: list[TeachingGroupStudent]
+
+
+class TeachingStep(BaseModel):
+    step_num: int
+    title_ru: str
+    title_kz: str
+    desc_ru: str
+    desc_kz: str
+
+
+class TeachingGroupsResponse(BaseModel):
+    goal_code: str
+    goal_title_ru: str
+    goal_title_kz: str
+    threshold: float
+    total_students: int
+    groups: list[TeachingGroup]
+    steps: list[TeachingStep]

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Flame, Layers, ShieldAlert, Users } from "lucide-react";
 import type { GoalSummary, LangCode, OverviewResponse, TaskItem } from "../types/api";
-import { formatHours } from "../utils/format";
+import { formatHours, formatShortGoalName } from "../utils/format";
 
 interface GoalRadarGridProps {
   overview: OverviewResponse;
@@ -86,31 +86,44 @@ export function GoalRadarGrid({
 
     const criticalPrereqs = g.prerequisites.filter((p) => byCode[p]?.status === "critical");
 
+    const barClasses =
+      g.status === "critical"
+        ? "bg-rose-500"
+        : g.status === "warning"
+        ? "bg-amber-500"
+        : "bg-emerald-600";
+
     return (
       <button
         type="button"
         onClick={() => onSelectGoal(code)}
-        className={`flex min-h-[108px] min-w-[165px] flex-1 flex-col justify-between rounded-xl border p-4 text-left transition ${colorClasses} ${
-          isSelected ? "ring-2 ring-brand-700 ring-offset-2" : "hover:shadow-md"
+        className={`flex min-h-[124px] min-w-[168px] flex-1 flex-col justify-between rounded-2xl border p-4 text-left shadow-sm transition ${colorClasses} ${
+          isSelected ? "ring-2 ring-brand-700 ring-offset-2" : "hover:-translate-y-0.5 hover:shadow-md"
         }`}
       >
         <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="code-chip text-xs font-semibold">{g.goal_code}</span>
-            <span className="num-tabular rounded-md bg-white/90 px-2 py-0.5 text-sm font-extrabold">
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-sm font-extrabold leading-snug">{subtitle}</span>
+            <span className="num-tabular shrink-0 rounded-lg bg-white/95 px-2 py-0.5 text-base font-extrabold shadow-sm">
               {g.mastery_rate}%
             </span>
           </div>
-          <div className="mt-1.5 text-sm font-semibold leading-snug">{subtitle}</div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/80">
+            <div
+              className={`h-full rounded-full ${barClasses}`}
+              style={{ width: `${Math.min(g.mastery_rate, 100)}%` }}
+            />
+          </div>
         </div>
-        <div className="mt-2 min-h-[22px]">
+        <div className="mt-2.5 flex min-h-[22px] items-center justify-between gap-1.5">
+          <span className="code-chip text-xs opacity-70">{g.goal_code}</span>
           {criticalPrereqs.length > 0 ? (
             <span className="inline-flex items-center gap-1 rounded-md bg-amber-200/90 px-2 py-0.5 text-xs font-bold text-amber-950">
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-              {isKz ? "Домино қаупі!" : "Риск обвала!"}
+              {isKz ? "Тәуекел" : "Под угрозой"}
             </span>
           ) : extraTag ? (
-            <span className="inline-flex items-center rounded-md bg-white/85 px-2 py-0.5 text-xs font-bold text-emerald-800">
+            <span className="inline-flex items-center rounded-md bg-white/90 px-2 py-0.5 text-xs font-bold text-emerald-800">
               {extraTag}
             </span>
           ) : null}
@@ -168,16 +181,18 @@ export function GoalRadarGrid({
             )}
           </div>
           <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="code-chip text-2xl font-bold">{lowestGoal.goal_code}</span>
+            <span className="text-xl font-extrabold">
+              {formatShortGoalName(lowestGoal.goal_code, uiLang)}
+            </span>
             <span className={`num-tabular rounded-md px-2 py-0.5 text-base font-extrabold ${lowestBadgeClasses}`}>
               {lowestGoal.mastery_rate}%
             </span>
           </div>
-          <p
-            className="mt-2 text-sm leading-snug opacity-90"
-            title={isKz ? lowestGoal.title_kz : lowestGoal.title_ru}
-          >
-            {isKz ? lowestGoal.title_kz : lowestGoal.title_ru}
+          <p className="mt-1.5 text-xs opacity-80">
+            <span className="code-chip font-semibold">{lowestGoal.goal_code}</span> •{" "}
+            {isKz
+              ? `${lowestGoal.mastered_count} / ${lowestGoal.sample_size} оқушы шектен өтті`
+              : `${lowestGoal.mastered_count} из ${lowestGoal.sample_size} учеников прошли порог`}
           </p>
         </div>
 
@@ -187,17 +202,18 @@ export function GoalRadarGrid({
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
           </div>
           <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="code-chip text-2xl font-bold text-emerald-800">
-              {donorGoal.goal_code}
+            <span className="text-xl font-extrabold text-emerald-900">
+              {formatShortGoalName(donorGoal.goal_code, uiLang)}
             </span>
             <span className="num-tabular rounded-md bg-emerald-100 px-2 py-0.5 text-base font-extrabold text-emerald-900">
               {donorGoal.mastery_rate}%
             </span>
           </div>
-          <p className="mt-2 text-sm leading-snug text-emerald-900/85">
+          <p className="mt-1.5 text-xs text-emerald-900/85">
+            <span className="code-chip font-semibold">{donorGoal.goal_code}</span> •{" "}
             {isKz
               ? `Қайталау: ${formatHours(donorGoal.review_hours_plan, uiLang)} (1 сағ беруге болады)`
-              : `План повторения: ${formatHours(donorGoal.review_hours_plan, uiLang)} (можно перенести 1 ч)`}
+              : `Заложено ${formatHours(donorGoal.review_hours_plan, uiLang)} — можно перенести 1 ч`}
           </p>
         </div>
 
@@ -226,12 +242,12 @@ export function GoalRadarGrid({
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
-              {isKz ? "1-қадам • Мақсаттар рентгені" : "Шаг 1 • Рентген целей МОДО"}
+              {isKz ? "1-қадам • Қай тақырыптарда қиындық бар" : "Шаг 1 • Карта тем по дробям"}
             </span>
             <h2 className="mt-0.5 text-xl font-extrabold text-ink">
               {isKz
-                ? "ҮОБ РК «Домино әсері» пререквизиттер графы"
-                : "Граф пререквизитов ТУП РК («Эффект домино»)"}
+                ? "Қай тақырыптар меңгерілді, ал қайсысында олқылық бар"
+                : "Как темы связаны между собой и где главный пробел"}
             </h2>
           </div>
           <p className="text-sm text-slate-500">
@@ -288,11 +304,11 @@ export function GoalRadarGrid({
             )}
             {showDetails
               ? isKz
-                ? "Егжей-тегжейлі кестені және тапсырмаларды жасыру"
-                : "Скрыть подробную таблицу и задания"
+                ? "Сарапшылар мен қазыларға арналған кестені жасыру"
+                : "Скрыть блок для экспертов и жюри"
               : isKz
-              ? `Толығырақ: 5 мақсат кестесі және ${selectedGoal} тапсырмалары`
-              : `Показать подробности: таблица по 5 целям и задания ${selectedGoal}`}
+              ? "Сарапшылар мен қазыларға: 95% СА кестесі және тапсырмалар"
+              : "Для экспертов и жюри: таблица с 95% ДИ и задания"}
           </button>
 
           <button

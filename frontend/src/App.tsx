@@ -4,6 +4,7 @@ import {
   fetchCompareEditions,
   fetchOverview,
   fetchSampleTasks,
+  fetchTeachingGroups,
   generateMethodologistPack,
   postRebalance,
 } from "./api/client";
@@ -14,6 +15,7 @@ import { HeaderBar } from "./components/HeaderBar";
 import { KtpRebalancer } from "./components/KtpRebalancer";
 import { MethodologistMemo } from "./components/MethodologistMemo";
 import { TaskMapperDrawer } from "./components/TaskMapperDrawer";
+import { TeachingGroupsCard } from "./components/TeachingGroupsCard";
 import type {
   CompareEditionsResponse,
   LangCode,
@@ -21,6 +23,7 @@ import type {
   OverviewResponse,
   RebalanceResponse,
   TaskItem,
+  TeachingGroupsResponse,
 } from "./types/api";
 
 export function App() {
@@ -36,6 +39,7 @@ export function App() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [comparison, setComparison] = useState<CompareEditionsResponse | null>(null);
   const [rebalance, setRebalance] = useState<RebalanceResponse | null>(null);
+  const [teachingGroups, setTeachingGroups] = useState<TeachingGroupsResponse | null>(null);
   const [isOptimized, setIsOptimized] = useState<boolean>(true);
   const [memoPack, setMemoPack] = useState<MethodologistPackResponse | null>(null);
 
@@ -52,7 +56,7 @@ export function App() {
   const loadMainData = useCallback(async () => {
     try {
       setError(null);
-      const [ov, cmp, reb] = await Promise.all([
+      const [ov, cmp, reb, tg] = await Promise.all([
         fetchOverview(threshold),
         fetchCompareEditions(
           selectedGoal,
@@ -67,10 +71,12 @@ export function App() {
           hours_delta: isOptimized ? 1 : 0,
           threshold,
         }),
+        fetchTeachingGroups(selectedGoal, threshold),
       ]);
       setOverview(ov);
       setComparison(cmp);
       setRebalance(reb);
+      setTeachingGroups(tg);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка загрузки данных с сервера FastAPI");
     }
@@ -240,15 +246,18 @@ export function App() {
         )}
 
         {activeStep === 3 && rebalance && (
-          <KtpRebalancer
-            rebalance={rebalance}
-            uiLang={uiLang}
-            isOptimized={isOptimized}
-            onAutoOptimize={handleAutoOptimize}
-            onReset={handleResetRebalance}
-            onAdjustHour={handleAdjustHour}
-            loading={rebalanceLoading}
-          />
+          <>
+            <KtpRebalancer
+              rebalance={rebalance}
+              uiLang={uiLang}
+              isOptimized={isOptimized}
+              onAutoOptimize={handleAutoOptimize}
+              onReset={handleResetRebalance}
+              onAdjustHour={handleAdjustHour}
+              loading={rebalanceLoading}
+            />
+            {teachingGroups && <TeachingGroupsCard data={teachingGroups} uiLang={uiLang} />}
+          </>
         )}
 
         {activeStep === 4 && (

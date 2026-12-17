@@ -29,13 +29,14 @@ popd
 
 :launch
 echo [START] Launching FastAPI Backend on http://127.0.0.1:8000 ...
-start "OquPulse Backend :8000" /D "%ROOT%backend" cmd /k "..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload"
+start "OquPulse Backend :8000" /D "%ROOT%backend" cmd /k "..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 
 echo [START] Launching Vite Frontend on http://127.0.0.1:5173 ...
 start "OquPulse Frontend :5173" /D "%ROOT%frontend" cmd /k "npm run dev"
 
 if /I "%~1"=="--no-browser" goto :done
-timeout /t 4 /nobreak >nul
+echo [WAIT] Waiting for backend on port 8000...
+timeout /t 5 /nobreak >nul
 echo [OPEN] Opening http://127.0.0.1:5173 in browser...
 start "" "http://127.0.0.1:5173"
 

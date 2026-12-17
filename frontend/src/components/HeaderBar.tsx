@@ -1,4 +1,4 @@
-import { BookOpenCheck, Database, FileSpreadsheet, Layers, SlidersHorizontal } from "lucide-react";
+import { BookOpenCheck, FileSpreadsheet, Layers, SlidersHorizontal } from "lucide-react";
 import type { LangCode } from "../types/api";
 
 interface HeaderBarProps {
@@ -29,10 +29,10 @@ export function HeaderBar({
   const isKz = uiLang === "kz";
 
   const steps: Array<{ id: 1 | 2 | 3 | 4; label: string }> = [
-    { id: 1, label: isKz ? "1. Мәселе" : "1. Проблема" },
+    { id: 1, label: isKz ? "1. Қайда олқылық бар" : "1. Где пробелы" },
     { id: 2, label: isKz ? "2. Оқулықтар" : "2. Учебники" },
-    { id: 3, label: isKz ? "3. Сағат ауыстыру" : "3. Перенос часов" },
-    { id: 4, label: isKz ? "4. Жазба және сабақ" : "4. Записка и урок" },
+    { id: 3, label: isKz ? "3. Сағат және сабақ" : "3. Часы и урок" },
+    { id: 4, label: isKz ? "4. Педкеңес жазбасы" : "4. Записка" },
   ];
 
   return (
@@ -102,12 +102,12 @@ export function HeaderBar({
               type="button"
               onClick={onOpenCsv}
               title={datasetSource}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900 shadow-sm transition hover:bg-brand-100"
             >
-              <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-700" />
-              <span>CSV</span>
-              <span className="num-tabular rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
-                n={totalStudents}
+              <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand-700" />
+              <span>{isKz ? "Журнал / Excel" : "Журнал / Excel"}</span>
+              <span className="num-tabular rounded bg-white px-1.5 py-0.5 text-xs font-bold text-brand-800">
+                {totalStudents}
               </span>
             </button>
 
@@ -154,9 +154,10 @@ export function HeaderBar({
           </nav>
 
           <div className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 md:flex">
-            <Database className="h-4 w-4 shrink-0 text-brand-700" />
             <span className="whitespace-nowrap">
-              {isKz ? "Python-ядро • Есептеуде 0% LLM" : "Python-ядро • 0% LLM в расчётах"}
+              {isKz
+                ? "Мектеп әдіскері мен мұғалімге арналған көмекші"
+                : "Рабочий инструмент методиста и учителя"}
             </span>
           </div>
         </div>

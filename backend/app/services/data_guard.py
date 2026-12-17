@@ -35,22 +35,31 @@ class DataValidationError(ValueError):
 
 
 def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -> tuple[pd.DataFrame, DataQualityReport]:
-    """Validate uploaded CSV bytes and return clean DataFrame + quality report."""
+    """Validate uploaded CSV or Excel (.xlsx) bytes and return clean DataFrame + quality report."""
     if not content_bytes:
-        raise DataValidationError("Uploaded CSV file is empty.")
+        raise DataValidationError("Uploaded file is empty.")
 
-    try:
-        text = content_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
+    if filename.lower().endswith((".xlsx", ".xls")):
         try:
-            text = content_bytes.decode("cp1251")
-        except UnicodeDecodeError as exc:
-            raise DataValidationError("Unable to decode CSV as UTF-8 or Windows-1251.") from exc
+            df = pd.read_excel(
+                io.BytesIO(content_bytes),
+                dtype={"goal_code": str, "student_id": str, "class_name": str},
+            )
+        except Exception as exc:
+            raise DataValidationError(f"Malformed Excel file ({filename}): {exc}") from exc
+    else:
+        try:
+            text = content_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            try:
+                text = content_bytes.decode("cp1251")
+            except UnicodeDecodeError as exc:
+                raise DataValidationError("Unable to decode CSV as UTF-8 or Windows-1251.") from exc
 
-    try:
-        df = pd.read_csv(io.StringIO(text), dtype={"goal_code": str, "student_id": str, "class_name": str})
-    except Exception as exc:
-        raise DataValidationError(f"Malformed CSV ({filename}): {exc}") from exc
+        try:
+            df = pd.read_csv(io.StringIO(text), dtype={"goal_code": str, "student_id": str, "class_name": str})
+        except Exception as exc:
+            raise DataValidationError(f"Malformed CSV ({filename}): {exc}") from exc
 
     missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing:
@@ -202,3 +211,25 @@ class DatasetStore:
 
     def to_csv_bytes(self) -> bytes:
         return self.active_df.to_csv(index=False).encode("utf-8-sig")
+
+    def to_xlsx_bytes(self) -> bytes:
+        buf = io.BytesIO()
+        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+            self.active_df.to_excel(writer, index=False, sheet_name="Diagnostic")
+        return buf.getvalue()
+
+    def update_row_scores(
+        self,
+        student_id: str,
+        goal_code: str,
+        pre_score: float,
+        post_score: float,
+    ) -> dict:
+        mask = (self.active_df["student_id"] == student_id) & (self.active_df["goal_code"] == goal_code)
+        if not mask.any():
+            raise DataValidationError(f"Row not found for student_id='{student_id}', goal_code='{goal_code}'.")
+        if not (0.0 <= pre_score <= 100.0) or not (0.0 <= post_score <= 100.0):
+            raise DataValidationError("Scores must be in range [0, 100].")
+        self.active_df.loc[mask, "pre_score"] = round(float(pre_score), 1)
+        self.active_df.loc[mask, "post_score"] = round(float(post_score), 1)
+        return self.active_df.loc[mask].iloc[0].to_dict()

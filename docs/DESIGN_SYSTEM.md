@@ -33,7 +33,7 @@ Design tokens are defined in two synchronized layers:
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter"', "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
+        sans: ['"Inter"', "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
         mono: ['"JetBrains Mono"', "monospace"],
       },
       colors: {
@@ -54,7 +54,8 @@ Design tokens are defined in two synchronized layers:
   ```
 
 ### Typography & Cyrillic/Kazakh Anti-Drift Rules
-- **Primary Typeface (`Inter`)**: Loaded with `cyrillic` and `cyrillic-ext` subsets in [frontend/index.html](file:///c:/Users/Islam/Desktop/oqupulse-curriculum/frontend/index.html) so Latin, Russian, and Kazakh characters (`Ә, Ғ, Қ, Ң, Ө, Ұ, Ү, Һ, І`) share identical x-height, stroke weight, and baseline—eliminating floating/jumping fallback letters.
+- **Primary Typeface (`Inter`)**: Loaded with `cyrillic` and `cyrillic-ext` subsets in [frontend/index.html](file:///c:/Users/Islam/Desktop/oqupulse-curriculum/frontend/index.html) so Latin, Russian, and Kazakh characters (`Ә, Ғ, Қ, Ң, Ө, Ұ, Ү, Һ, І`) share identical x-height, stroke weight, and baseline—eliminating floating/jumping fallback letters. `Segoe UI` is strictly banned.
+- **Human-Readable UX Hierarchy**: Primary screens use plain pedagogical language (short topic titles like *«Сравнение дробей»* with `.code-chip` `5.1.2.16` as a subtle tag, 4-step tabbed navigation, visual progress bars, and `TeachingGroupsCard` 3-group breakdown). Heavy statistical diagnostics (`95% ДИ`, `p-value`, `LOCO`, `α=0.50..1.00`) are cleanly tucked behind the **«Для экспертов и жюри»** toggle.
 - **Numerals (`.num-tabular`)**: Inline metrics (`43.5%`, `+18.1`, `n=92`) MUST use `.num-tabular` (`Inter` with `tabular-nums`) rather than switching to `JetBrains Mono` mid-sentence.
 - **Code Chips (`.code-chip`)**: `JetBrains Mono` is reserved strictly for standalone curriculum code identifiers (`5.1.2.16`).
 - **Readability Floor**: Minimum font size is `text-xs` (`12px`) for secondary pills/labels; all body copy, table cells, tasks, and memo paragraphs use `text-sm` (`14px`) or larger. Sub-12px classes (`text-[10px]`, `text-[11px]`) are prohibited.

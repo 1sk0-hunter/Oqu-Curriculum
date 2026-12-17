@@ -21,7 +21,7 @@ import {
   YAxis,
 } from "recharts";
 import type { LangCode, RebalanceResponse } from "../types/api";
-import { formatEditionShort, formatHours, formatHoursWord } from "../utils/format";
+import { formatEditionShort, formatHours, formatHoursWord, formatShortGoalName } from "../utils/format";
 
 interface KtpRebalancerProps {
   rebalance: RebalanceResponse;
@@ -110,13 +110,13 @@ export function KtpRebalancer({
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
             {isKz
-              ? "3-қадам • КТЖ (КТП) қайталау сағаттарын қайта бөлу"
-              : "Шаг 3 • Симулятор переноса часов повторения КТП"}
+              ? "3-қадам • Сағаттарды қайта бөлу және сабақ құрылымы"
+              : "Шаг 3 • Распределение часов и план работы с классом"}
           </span>
           <h2 className="mt-0.5 text-xl font-extrabold text-ink">
             {isKz
-              ? "Сағаттар балансы «Дейін ↔ Кейін»"
-              : "План повторения «До ↔ После» при жёстком бюджете ГОСО"}
+              ? "Қосымша сағатты қайдан аламыз? (МЖМБС сақталады)"
+              : "Откуда взять 1 час повторения без перегрузки учеников"}
           </h2>
         </div>
 
@@ -234,9 +234,12 @@ export function KtpRebalancer({
                         : ""
                     }
                   >
-                    <td className="whitespace-nowrap py-3.5 pr-3">
-                      <div className="flex items-center gap-2">
-                        <span className="code-chip font-bold text-ink">{g.goal_code}</span>
+                    <td className="py-3.5 pr-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-ink">
+                          {formatShortGoalName(g.goal_code, uiLang)}
+                        </span>
+                        <span className="code-chip text-xs text-slate-400">{g.goal_code}</span>
                         {isTarget && (
                           <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
                             ФОКУС
@@ -332,11 +335,11 @@ export function KtpRebalancer({
           )}
           {showVisualDetails
             ? isKz
-              ? "График пен сыныптық бөліністі жасыру"
-              : "Скрыть график и разбивку по классам"
+              ? "Сарапшылар мен қазыларға арналған бөлімді жасыру"
+              : "Скрыть блок для экспертов и жюри"
             : isKz
-            ? "График, 4 сынып бойынша болжам және шекаралық оқушыларды көрсету"
-            : "Показать график «До/После», разбивку по классам и пограничных учеников"}
+            ? "Сарапшылар мен қазыларға: график, α=0.50..1.00 моделі және сыныптар бойынша бөлініс"
+            : "Для экспертов и жюри: график, модель α=0.50..1.00 и разбивка по классам"}
         </button>
       </div>
 

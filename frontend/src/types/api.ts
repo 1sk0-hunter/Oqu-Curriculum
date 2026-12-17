@@ -322,3 +322,43 @@ export interface DatasetPreviewResponse {
   total_matching_rows: number;
   rows: Array<Record<string, string | number>>;
 }
+
+export interface TeachingGroupStudent {
+  student_id: string;
+  class_name: string;
+  language: string;
+  pre_score: number;
+  post_score: number;
+}
+
+export interface TeachingGroup {
+  group_key: "foundation" | "borderline" | "mastered";
+  label_ru: string;
+  label_kz: string;
+  range_label: string;
+  count: number;
+  share_pct: number;
+  action_ru: string;
+  action_kz: string;
+  sample_task_ru: string;
+  sample_task_kz: string;
+  students: TeachingGroupStudent[];
+}
+
+export interface TeachingStep {
+  step_num: number;
+  title_ru: string;
+  title_kz: string;
+  desc_ru: string;
+  desc_kz: string;
+}
+
+export interface TeachingGroupsResponse {
+  goal_code: string;
+  goal_title_ru: string;
+  goal_title_kz: string;
+  threshold: number;
+  total_students: number;
+  groups: TeachingGroup[];
+  steps: TeachingStep[];
+}

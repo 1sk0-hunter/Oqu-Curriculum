@@ -22,7 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import type { CompareEditionsResponse, GoalSummary, LangCode, TrafficLight } from "../types/api";
-import { formatEdition, formatEditionShort, formatHours, formatPValue } from "../utils/format";
+import { formatEdition, formatEditionShort, formatHours, formatPValue, formatShortGoalName } from "../utils/format";
 
 interface FairMatchArenaProps {
   comparison: CompareEditionsResponse;
@@ -109,17 +109,19 @@ export function FairMatchArena({
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
             {isKz
-              ? "2-қадам • Симпсон парадоксынан қорғаныс"
-              : "Шаг 2 • Честное сравнение изданий учебников"}
+              ? "2-қадам • Оқулықтарды әділ салыстыру"
+              : "Шаг 2 • Сравнение учебников в равных условиях"}
           </span>
           <h2 className="mt-0.5 text-xl font-extrabold text-ink">
             {isKz
-              ? "Оқулық басылымдары: Шикі орташа ↔ FairMatch"
-              : "Арена сравнения: Наивный Excel ↔ FairMatch"}
+              ? "Қай оқулық басылымы жақсы нәтиже береді?"
+              : "Какой учебник помогает ученикам расти быстрее?"}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            <span className="code-chip font-semibold text-ink">{comparison.goal_code}</span>:{" "}
-            {isKz ? comparison.goal_title_kz : comparison.goal_title_ru}
+            <span className="font-bold text-ink">{formatShortGoalName(comparison.goal_code, uiLang)}</span>{" "}
+            <span className="code-chip ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
+              {comparison.goal_code}
+            </span>
           </p>
         </div>
 
@@ -447,20 +449,12 @@ export function FairMatchArena({
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3.5 py-2.5 text-sm ring-1 ring-slate-200">
                     <span className="text-slate-600">
-                      {isKz ? "Бутстрап 95% СА (B=2000):" : "Bootstrap 95% ДИ разницы (B=2000):"}
+                      {isKz ? "Жұптағы өсім айырмасы:" : "Разница прироста в равной паре:"}
                     </span>
-                    <span className="num-tabular font-bold text-emerald-700">
+                    <span className="num-tabular font-extrabold text-emerald-700">
                       {mainPair.diff_gain > 0 ? `+${mainPair.diff_gain}` : mainPair.diff_gain}{" "}
-                      {isKz ? "балл" : "б."} [{mainPair.diff_gain_ci_low > 0 ? `+${mainPair.diff_gain_ci_low}` : mainPair.diff_gain_ci_low} ..{" "}
-                      {mainPair.diff_gain_ci_high > 0 ? `+${mainPair.diff_gain_ci_high}` : mainPair.diff_gain_ci_high}] •{" "}
-                      {formatPValue(mainPair.p_value)}
+                      {isKz ? "балл" : "б."}
                     </span>
-                  </div>
-                  <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                    <span className="font-semibold text-slate-700">
-                      {isKz ? "Талдау бірлігі:" : "Единица анализа:"}
-                    </span>{" "}
-                    {isKz ? comparison.analysis_unit_kz : comparison.analysis_unit_ru}
                   </div>
                   {comparison.fair_match_pairs.length < 2 && (
                     <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
@@ -495,16 +489,33 @@ export function FairMatchArena({
                   )}
                   {showExtraStats
                     ? isKz
-                      ? "Қосымша статистиканы жасыру"
-                      : "Скрыть подробную статистику"
+                      ? "Сарапшылар мен қазыларға арналған бөлімді жасыру"
+                      : "Скрыть блок для экспертов и жюри"
                     : isKz
-                    ? "Толық статистика: график, оқшауланған сыныптар (5А, 5Ә), страталар және LOCO"
-                    : "Показать подробную статистику (график, классы 5А/5Ә, страты, LOCO)"}
+                    ? "Сарапшылар мен қазыларға: 95% СА, p-value, 5А/5Ә, график және LOCO"
+                    : "Для экспертов и жюри: 95% ДИ, p-value, 5А/5Ә, график и стресс-тест"}
                 </button>
               </div>
 
               {showExtraStats && (
-              <div className="grid grid-cols-1 gap-5 pt-1 lg:grid-cols-12">
+              <div className="space-y-4 pt-1">
+              {mainPair && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs text-slate-700">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-ink">
+                      {isKz ? "Статистикалық тексеру (Bootstrap B=2000):" : "Статистическая проверка (Bootstrap B=2000):"}
+                    </span>
+                    <span className="num-tabular font-bold text-emerald-700">
+                      Δ = {mainPair.diff_gain > 0 ? `+${mainPair.diff_gain}` : mainPair.diff_gain} б. • 95% ДИ [{mainPair.diff_gain_ci_low > 0 ? `+${mainPair.diff_gain_ci_low}` : mainPair.diff_gain_ci_low} .. {mainPair.diff_gain_ci_high > 0 ? `+${mainPair.diff_gain_ci_high}` : mainPair.diff_gain_ci_high}] • {formatPValue(mainPair.p_value)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-slate-600">
+                    <span className="font-semibold text-slate-700">{isKz ? "Талдау бірлігі:" : "Единица анализа:"}</span>{" "}
+                    {isKz ? comparison.analysis_unit_kz : comparison.analysis_unit_ru}
+                  </div>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               {/* Isolated Classes */}
               <div className="space-y-2.5 lg:col-span-6">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -678,6 +689,7 @@ export function FairMatchArena({
                   </div>
                 )}
               </div>
+            </div>
             </div>
             </div>
             )}

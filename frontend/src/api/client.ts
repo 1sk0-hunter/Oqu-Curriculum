@@ -8,6 +8,7 @@ import type {
   RebalanceResponse,
   TaskItem,
   TaskMapResponse,
+  TeachingGroupsResponse,
 } from "../types/api";
 
 const BASE = "/api/v1";
@@ -121,4 +122,34 @@ export function resetDatasetCsv(): Promise<DataQualityReport> {
 
 export function getDatasetDownloadUrl(): string {
   return `${BASE}/dataset/download`;
+}
+
+export function getDatasetDownloadXlsxUrl(): string {
+  return `${BASE}/dataset/download-xlsx`;
+}
+
+export function updateDatasetRow(params: {
+  student_id: string;
+  goal_code: string;
+  pre_score: number;
+  post_score: number;
+}): Promise<{ status: string; row: Record<string, string | number> }> {
+  return requestJson("/dataset/row", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+}
+
+export function fetchTeachingGroups(
+  goalCode = "5.1.2.16",
+  threshold = 60,
+  className?: string
+): Promise<TeachingGroupsResponse> {
+  const qs = new URLSearchParams({
+    goal_code: goalCode,
+    threshold: String(threshold),
+  });
+  if (className) qs.set("class_name", className);
+  return requestJson<TeachingGroupsResponse>(`/teaching-groups?${qs.toString()}`);
 }

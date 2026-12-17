@@ -48,7 +48,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
 
@@ -260,12 +260,18 @@ def get_teaching_groups(
     border_df = g_df[(g_df["post_score"] >= border_low) & (g_df["post_score"] < threshold)]
     mast_df = g_df[g_df["post_score"] >= threshold]
 
+    def _fmt_num(val: float) -> str:
+        return str(int(val)) if float(val).is_integer() else f"{val:.1f}"
+
+    border_low_str = _fmt_num(border_low)
+    threshold_str = _fmt_num(threshold)
+
     groups = [
         TeachingGroup(
             group_key="foundation",
             label_ru="Нужна опора и база",
             label_kz="Негізгі тірек қажет",
-            range_label=f"< {int(border_low)}",
+            range_label=f"< {border_low_str}",
             count=int(len(found_df)),
             share_pct=round(len(found_df) / total_n * 100.0, 1),
             action_ru="Индивидуальная карточка с визуальными полосками долей и пошаговым алгоритмом НОЗ.",
@@ -278,7 +284,7 @@ def get_teaching_groups(
             group_key="borderline",
             label_ru="Пограничная зона (приоритет +1 ч)",
             label_kz="Шекаралық аймақ (+1 сағ басымдық)",
-            range_label=f"{int(border_low)}–{int(threshold) - 1}",
+            range_label=f"{border_low_str}–<{threshold_str}",
             count=int(len(border_df)),
             share_pct=round(len(border_df) / total_n * 100.0, 1),
             action_ru="Парная отработка 3-шагового алгоритма и сравнение смешанных чисел — высокий шанс закрыть пробел за 1 урок.",
@@ -291,7 +297,7 @@ def get_teaching_groups(
             group_key="mastered",
             label_ru="Уверенно освоили",
             label_kz="Сенімді меңгерді",
-            range_label=f"≥ {int(threshold)}",
+            range_label=f"≥ {threshold_str}",
             count=int(len(mast_df)),
             share_pct=round(len(mast_df) / total_n * 100.0, 1),
             action_ru="Прикладные текстовые задачи на сравнение долей и роль наставника в паре.",

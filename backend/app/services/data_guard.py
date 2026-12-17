@@ -39,10 +39,17 @@ def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -
     if not content_bytes:
         raise DataValidationError("Uploaded file is empty.")
 
-    if filename.lower().endswith((".xlsx", ".xls")):
+    lower_name = filename.lower()
+    if lower_name.endswith(".xls"):
+        raise DataValidationError(
+            "Legacy .xls format is not supported. Please save the file as .xlsx or .csv."
+        )
+
+    if lower_name.endswith(".xlsx"):
         try:
             df = pd.read_excel(
                 io.BytesIO(content_bytes),
+                engine="openpyxl",
                 dtype={"goal_code": str, "student_id": str, "class_name": str},
             )
         except Exception as exc:
@@ -188,13 +195,43 @@ class DatasetStore:
 
         self.default_csv_path = csv_path
         self.default_source_name = csv_path.name
+        self.session_csv_path = csv_path.parent / ".active_session.csv"
+        self.session_meta_path = csv_path.parent / ".active_session.meta.json"
+
+        if self.session_csv_path.exists():
+            try:
+                saved_name = self.default_source_name
+                if self.session_meta_path.exists():
+                    saved_name = json.loads(self.session_meta_path.read_text(encoding="utf-8")).get(
+                        "source_name", self.default_source_name
+                    )
+                self.active_df, self.active_quality = validate_and_parse_csv(
+                    self.session_csv_path.read_bytes(),
+                    filename=saved_name,
+                )
+                self.active_source_name = saved_name
+                return
+            except Exception:
+                # Fall back to default dataset if local session snapshot is corrupted
+                self.session_csv_path.unlink(missing_ok=True)
+                self.session_meta_path.unlink(missing_ok=True)
+
         self.active_source_name = csv_path.name
         self.active_df, self.active_quality = validate_and_parse_csv(
             csv_path.read_bytes(),
             filename=csv_path.name,
         )
 
+    def _persist_session(self) -> None:
+        self.session_csv_path.write_bytes(self.to_csv_bytes())
+        self.session_meta_path.write_text(
+            json.dumps({"source_name": self.active_source_name}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
     def reset_to_default(self) -> DataQualityReport:
+        self.session_csv_path.unlink(missing_ok=True)
+        self.session_meta_path.unlink(missing_ok=True)
         self.active_df, self.active_quality = validate_and_parse_csv(
             self.default_csv_path.read_bytes(),
             filename=self.default_source_name,
@@ -207,6 +244,7 @@ class DatasetStore:
         self.active_df = df
         self.active_quality = report
         self.active_source_name = filename or "uploaded.csv"
+        self._persist_session()
         return report
 
     def to_csv_bytes(self) -> bytes:
@@ -232,4 +270,5 @@ class DatasetStore:
             raise DataValidationError("Scores must be in range [0, 100].")
         self.active_df.loc[mask, "pre_score"] = round(float(pre_score), 1)
         self.active_df.loc[mask, "post_score"] = round(float(post_score), 1)
+        self._persist_session()
         return self.active_df.loc[mask].iloc[0].to_dict()

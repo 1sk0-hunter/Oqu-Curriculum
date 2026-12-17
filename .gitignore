@@ -16,6 +16,8 @@ build/
 # Environment & Secrets
 .env
 .env.local
+data/.active_session.csv
+data/.active_session.meta.json
 *.key
 
 # IDE & OS

@@ -207,7 +207,7 @@ export function CsvInspectorModal({
               {busy ? "..." : isKz ? "Excel / CSV жүктеу" : "Загрузить Excel / CSV"}
               <input
                 type="file"
-                accept=".xlsx,.xls,.csv,text/csv"
+                accept=".xlsx,.csv,text/csv"
                 className="hidden"
                 disabled={busy}
                 onChange={handleUpload}

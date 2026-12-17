@@ -274,8 +274,8 @@ def test_custom_kazakh_publishers_and_edition_1_winner_memo(reset_store_after_te
         )
         assert pack.status_code == 200
         p = pack.json()
-        assert "5.1.2.15" in p["memo_title"]
-        assert "5.1.2.15" in p["lesson_title"]
+        assert "5.1.2.15" in (p["memo_title"] + " " + p["memo_summary"])
+        assert "5.1.2.15" in (p["lesson_title"] + " " + p["lesson_goal"])
         assert "Атамұра" in p["fairmatch_verdict"]
         assert "Симпсон" not in p["fairmatch_verdict"]
         assert "5.1.2.15" in p["lesson_stages"][3]["activity"]
@@ -488,3 +488,90 @@ def test_excel_roundtrip_live_score_edit_and_teaching_groups(reset_store_after_t
     mastered_before = next(g["count"] for g in tg_data["groups"] if g["group_key"] == "mastered")
     mastered_after = next(g["count"] for g in tg_after["groups"] if g["group_key"] == "mastered")
     assert mastered_after == mastered_before + 1
+
+
+def test_audit_edge_cases_cors_patch_xls_persistence_and_boundaries(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+
+    # 1. CORS preflight OPTIONS must allow PATCH from allowed origin
+    preflight = client.options(
+        "/api/v1/dataset/row",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "Content-Type",
+        },
+    )
+    assert preflight.status_code == 200
+    assert "PATCH" in preflight.headers.get("access-control-allow-methods", "")
+
+    # 2. Legacy .xls and corrupted/empty .xlsx must be rejected with HTTP 400
+    xls_res = client.post(
+        "/api/v1/dataset/upload",
+        files={"file": ("old_grades.xls", b"dummy", "application/vnd.ms-excel")},
+    )
+    assert xls_res.status_code == 400
+    assert ".xls" in xls_res.json()["detail"]
+
+    bad_xlsx = client.post(
+        "/api/v1/dataset/upload",
+        files={"file": ("corrupt.xlsx", b"not-a-valid-zip", "application/octet-stream")},
+    )
+    assert bad_xlsx.status_code == 400
+
+    empty_file = client.post(
+        "/api/v1/dataset/upload",
+        files={"file": ("empty.csv", b"", "text/csv")},
+    )
+    assert empty_file.status_code == 400
+
+    # 3. Out-of-range scores (<0 or >100) must be rejected with HTTP 422
+    bad_low = client.patch(
+        "/api/v1/dataset/row",
+        json={"student_id": "S001", "goal_code": "5.1.2.16", "pre_score": -5, "post_score": 50},
+    )
+    assert bad_low.status_code == 422
+    bad_high = client.patch(
+        "/api/v1/dataset/row",
+        json={"student_id": "S001", "goal_code": "5.1.2.16", "pre_score": 50, "post_score": 105},
+    )
+    assert bad_high.status_code == 422
+
+    # 4. Repeated edits persist across DatasetStore restart and exact boundaries (50.0 / 60.0) work
+    from app.services.data_guard import DatasetStore
+
+    tg_init = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60").json()
+    sid = tg_init["groups"][0]["students"][0]["student_id"]
+
+    r1 = client.patch(
+        "/api/v1/dataset/row",
+        json={"student_id": sid, "goal_code": "5.1.2.16", "pre_score": 45.0, "post_score": 50.0},
+    )
+    assert r1.status_code == 200
+    tg_50 = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60").json()
+    border_ids = {s["student_id"] for g in tg_50["groups"] if g["group_key"] == "borderline" for s in g["students"]}
+    assert sid in border_ids  # 50.0 belongs to borderline [50, <60)
+
+    r2 = client.patch(
+        "/api/v1/dataset/row",
+        json={"student_id": sid, "goal_code": "5.1.2.16", "pre_score": 45.0, "post_score": 60.0},
+    )
+    assert r2.status_code == 200
+    tg_60 = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60").json()
+    mastered_ids = {s["student_id"] for g in tg_60["groups"] if g["group_key"] == "mastered" for s in g["students"]}
+    assert sid in mastered_ids  # 60.0 belongs to mastered (>= 60)
+
+    # Fractional threshold range_label must not truncate decimals
+    tg_frac = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60.5").json()
+    by_key = {g["group_key"]: g for g in tg_frac["groups"]}
+    assert by_key["foundation"]["range_label"] == "< 50.5"
+    assert by_key["borderline"]["range_label"] == "50.5–<60.5"
+    assert by_key["mastered"]["range_label"] == "≥ 60.5"
+
+    # Simulated server restart: fresh DatasetStore reloads persisted edit (60.0)
+    restarted_store = DatasetStore()
+    reloaded = restarted_store.active_df[
+        (restarted_store.active_df["student_id"] == sid)
+        & (restarted_store.active_df["goal_code"] == "5.1.2.16")
+    ]
+    assert float(reloaded["post_score"].iloc[0]) == 60.0

@@ -62,7 +62,9 @@ def test_compare_editions_simpson_and_fairmatch(reset_store_after_test: TestClie
     assert pair["p_value"] < 0.001
     assert "p < 0.001" in pair["explanation_ru"]
     assert "p=0.0000" not in pair["explanation_ru"]
-    assert pair["traffic_light"] == "green"
+    # Honest causal caveat: 1 class per edition cannot be "green" (teacher/class confounder)
+    assert pair["traffic_light"] == "yellow"
+    assert "эффект учителя" in pair["explanation_ru"]
 
     isolated = {c["class_name"]: c for c in data["isolated_classes"]}
     assert "5А" in isolated
@@ -192,3 +194,71 @@ def test_dataset_preview_upload_and_reset(reset_store_after_test: TestClient) ->
     rst = client.post("/api/v1/dataset/reset")
     assert rst.status_code == 200
     assert client.get("/api/v1/health").json()["dataset_source"] == "synthetic_modo_5grade.csv"
+
+
+def test_duplicate_student_goal_rejected(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    dup_csv = (
+        "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score\n"
+        "S1,5А,RU,5.1.2.16,Edition_1,4,1,50,60\n"
+        "S1,5А,RU,5.1.2.16,Edition_1,4,1,52,62\n"
+    ).encode("utf-8")
+    res = client.post("/api/v1/dataset/upload", files={"file": ("dup.csv", dup_csv, "text/csv")})
+    assert res.status_code == 400
+    assert "Duplicate" in res.json()["detail"]
+
+
+def test_off_topic_task_rejected_as_out_of_scope(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    res = client.post(
+        "/api/v1/ai/map-task",
+        json={"task_text": "Сколько ног у кошки и какая столица Франции?", "lang": "ru"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["goal_code"] == "OUT_OF_SCOPE"
+    assert data["modo_level"] == "N/A"
+    assert data["confidence"] == 0.0
+
+
+def test_custom_kazakh_publishers_and_edition_1_winner_memo(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    # Build a valid 2-class RU dataset where publisher "Атамұра" (first alphabetically) clearly beats "Мектеп"
+    # on goal 5.1.2.15 (no Simpson reversal), with 16 students per class.
+    rows = [
+        "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score"
+    ]
+    for i in range(1, 17):
+        # Атамұра: pre ~48 -> post ~70 (gain +22)
+        rows.append(f"A_{i:02d},5А,RU,5.1.2.15,Атамұра,3,2,{46.0 + (i % 5)},{68.0 + (i % 5)}")
+        rows.append(f"A_{i:02d},5А,RU,5.1.2.17,Атамұра,3,3,75,90")
+        # Мектеп: pre ~48 -> post ~55 (gain +7)
+        rows.append(f"M_{i:02d},5Б,RU,5.1.2.15,Мектеп,3,2,{46.0 + (i % 5)},{53.0 + (i % 5)}")
+        rows.append(f"M_{i:02d},5Б,RU,5.1.2.17,Мектеп,3,3,75,90")
+
+    csv_bytes = "\n".join(rows).encode("utf-8")
+    up = client.post("/api/v1/dataset/upload", files={"file": ("kz_publishers.csv", csv_bytes, "text/csv")})
+    assert up.status_code == 200
+
+    cmp = client.get("/api/v1/compare-editions?goal_code=5.1.2.15&baseline_tol=5.0&threshold=60")
+    assert cmp.status_code == 200
+    c_data = cmp.json()
+    assert len(c_data["fair_match_pairs"]) == 1
+    assert c_data["fair_match_winner"] == "Атамұра"
+    assert c_data["simpson_reversal_detected"] is False
+    assert c_data["fair_match_pairs"][0]["traffic_light"] == "yellow"
+
+    # Generate memo for 5.1.2.15 (non-default goal) and verify no false Simpson claim or 5.1.2.16 leak
+    for lang in ("ru", "kz"):
+        pack = client.post(
+            "/api/v1/ai/methodologist-pack",
+            json={"lang": lang, "donor_goal": "5.1.2.17", "target_goal": "5.1.2.15", "hours_delta": 1},
+        )
+        assert pack.status_code == 200
+        p = pack.json()
+        assert "5.1.2.15" in p["memo_title"]
+        assert "5.1.2.15" in p["lesson_title"]
+        assert "Атамұра" in p["fairmatch_verdict"]
+        assert "Симпсон" not in p["fairmatch_verdict"]
+        assert "+22" in p["fairmatch_verdict"] or "+22.0" in p["fairmatch_verdict"]
+        assert "5.1.2.15" in p["lesson_stages"][3]["activity"]

@@ -89,6 +89,10 @@ export function FairMatchArena({
   const mainPair = comparison.fair_match_pairs[0];
   const naiveWinnerLabel = formatEdition(comparison.naive_winner, uiLang);
   const fairWinnerLabel = formatEdition(comparison.fair_match_winner, uiLang);
+  const sortedEditions = Array.from(
+    new Set(comparison.class_metrics.map((c) => c.textbook_edition))
+  ).sort();
+  const secondEdition = sortedEditions[1] ?? "Edition_2";
 
   return (
     <section id="step-2" className="scroll-mt-32 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -252,7 +256,7 @@ export function FairMatchArena({
                     {naiveChartData.map((entry) => (
                       <Cell
                         key={entry.edition}
-                        fill={entry.edition === "Edition_1" ? "#64748b" : "#0f766e"}
+                        fill={entry.edition === secondEdition ? "#0f766e" : "#64748b"}
                       />
                     ))}
                   </Bar>
@@ -277,8 +281,8 @@ export function FairMatchArena({
                     </h3>
                     <p className="mt-1 text-sm text-emerald-900">
                       {isKz
-                        ? `${mainPair.edition_1_class.class_name} және ${mainPair.edition_2_class.class_name} сыныптарын бірдей жағдайда салыстырғанда ${fairWinnerLabel} +${mainPair.diff_gain} балл артық өсім берді.`
-                        : `При честном сравнении сопоставимых классов ${mainPair.edition_1_class.class_name} и ${mainPair.edition_2_class.class_name} (${mainPair.language}, 4 ч) ${fairWinnerLabel} даёт на +${mainPair.diff_gain} б. больше прироста.`}
+                        ? `${mainPair.edition_1_class.class_name} және ${mainPair.edition_2_class.class_name} сыныптарын бірдей жағдайда салыстырғанда ${fairWinnerLabel} +${Math.abs(mainPair.diff_gain)} балл артық өсім берді.`
+                        : `При честном сравнении сопоставимых классов ${mainPair.edition_1_class.class_name} и ${mainPair.edition_2_class.class_name} (${mainPair.language}, ${formatHours(mainPair.edition_1_class.actual_hours, uiLang)}) ${fairWinnerLabel} даёт на +${Math.abs(mainPair.diff_gain)} б. больше прироста.`}
                     </p>
                   </div>
                 </div>
@@ -288,7 +292,7 @@ export function FairMatchArena({
                   </span>
                   <span className="text-emerald-700">→</span>
                   <span className="num-tabular whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-emerald-900 ring-1 ring-emerald-300">
-                    FairMatch: {fairWinnerLabel} (+{mainPair.diff_gain} б.) ✅
+                    FairMatch: {fairWinnerLabel} (+{Math.abs(mainPair.diff_gain)} б.) ✅
                   </span>
                 </div>
               </div>
@@ -384,9 +388,22 @@ export function FairMatchArena({
                       {isKz ? "Бутстрап 95% СА (B=2000):" : "Bootstrap 95% ДИ разницы (B=2000):"}
                     </span>
                     <span className="num-tabular font-bold text-emerald-700">
-                      +{mainPair.diff_gain} {isKz ? "балл" : "б."} [+{mainPair.diff_gain_ci_low} .. +{mainPair.diff_gain_ci_high}] • {formatPValue(mainPair.p_value)}
+                      {mainPair.diff_gain > 0 ? `+${mainPair.diff_gain}` : mainPair.diff_gain}{" "}
+                      {isKz ? "балл" : "б."} [{mainPair.diff_gain_ci_low > 0 ? `+${mainPair.diff_gain_ci_low}` : mainPair.diff_gain_ci_low} ..{" "}
+                      {mainPair.diff_gain_ci_high > 0 ? `+${mainPair.diff_gain_ci_high}` : mainPair.diff_gain_ci_high}] •{" "}
+                      {formatPValue(mainPair.p_value)}
                     </span>
                   </div>
+                  {comparison.fair_match_pairs.length < 2 && (
+                    <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                      <span>
+                        {isKz
+                          ? "Бір басылымға 1 сынып: жұптағы айырма статистикалық маңызды, бірақ мұғалім/сынып әсерін бөлу үшін ≥ 2 параллель қажет."
+                          : "1 класс на издание: разница значима в паре, но эффект учебника нельзя отделить от эффекта учителя/класса без ≥ 2 параллелей."}
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -482,7 +499,7 @@ export function FairMatchArena({
                           fill={
                             entry.isSmall
                               ? "#d97706"
-                              : entry.edition === "Edition_2"
+                              : entry.edition === secondEdition
                               ? "#0f766e"
                               : "#64748b"
                           }

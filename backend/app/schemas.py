@@ -260,7 +260,7 @@ class TaskMapResponse(BaseModel):
     goal_code: str
     goal_title_ru: str
     goal_title_kz: str
-    modo_level: ModoLevel
+    modo_level: Literal["A", "B", "C", "N/A"]
     confidence: float
     rationale: str
     source: Literal["gemini", "offline_shield"]

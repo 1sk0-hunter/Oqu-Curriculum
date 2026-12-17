@@ -254,7 +254,7 @@ export interface TaskMapResponse {
   goal_code: string;
   goal_title_ru: string;
   goal_title_kz: string;
-  modo_level: ModoLevel;
+  modo_level: ModoLevel | "N/A";
   confidence: number;
   rationale: string;
   source: "gemini" | "offline_shield";

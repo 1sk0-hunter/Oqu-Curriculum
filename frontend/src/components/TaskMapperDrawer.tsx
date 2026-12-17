@@ -96,16 +96,24 @@ export function TaskMapperDrawer({ open, onClose, uiLang }: TaskMapperDrawerProp
                   : "Определить код ТУП и уровень МОДО"}
               </button>
               {mapped && (
-                <div className="flex items-center gap-2">
-                  <span className="code-chip rounded-md bg-brand-700 px-2.5 py-1 text-xs font-bold text-white">
-                    {mapped.goal_code}
-                  </span>
-                  <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
-                    {isKz ? "Деңгей" : "Уровень"} {mapped.modo_level}
-                  </span>
-                  <span className="num-tabular text-xs font-semibold text-slate-600">
-                    {Math.round(mapped.confidence * 100)}%
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {mapped.goal_code === "OUT_OF_SCOPE" ? (
+                    <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-300">
+                      {isKz ? "Бөлімнен тыс (5.1.2.14–5.1.2.18)" : "Вне раздела (5.1.2.14–5.1.2.18)"}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="code-chip rounded-md bg-brand-700 px-2.5 py-1 text-xs font-bold text-white">
+                        {mapped.goal_code}
+                      </span>
+                      <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
+                        {isKz ? "Деңгей" : "Уровень"} {mapped.modo_level}
+                      </span>
+                      <span className="num-tabular text-xs font-semibold text-slate-600">
+                        {Math.round(mapped.confidence * 100)}%
+                      </span>
+                    </>
+                  )}
                 </div>
               )}
             </div>

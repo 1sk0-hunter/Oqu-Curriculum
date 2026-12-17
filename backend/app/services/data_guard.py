@@ -68,6 +68,13 @@ def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -
         if (df[col] == "").any():
             raise DataValidationError(f"Empty string values found in column '{col}'.")
 
+    dup_count = int(df.duplicated(subset=["student_id", "goal_code"]).sum())
+    if dup_count > 0:
+        raise DataValidationError(
+            f"Duplicate (student_id, goal_code) rows detected ({dup_count} duplicate row(s)). "
+            "Each student must have at most one record per goal."
+        )
+
     for num_col in ("pre_score", "post_score", "actual_hours", "review_hours_plan"):
         df[num_col] = pd.to_numeric(df[num_col], errors="coerce")
         if df[num_col].isna().any():

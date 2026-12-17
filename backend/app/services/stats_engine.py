@@ -229,13 +229,26 @@ def _build_class_metrics(g_df: pd.DataFrame, threshold: float) -> list[ClassComp
     return metrics
 
 
+def _display_edition(edition: str | None, lang: str) -> str:
+    if edition == "Edition_1":
+        return "1-басылым" if lang == "kz" else "Издание 1"
+    if edition == "Edition_2":
+        return "2-басылым" if lang == "kz" else "Издание 2"
+    return str(edition or "—")
+
+
 def _compute_pairs_and_winner(
     g_df: pd.DataFrame,
     class_metrics: list[ClassComparisonMetric],
     baseline_tol: float,
 ) -> tuple[list[FairMatchPair], str | None, set[str]]:
-    ed1_classes = [m for m in class_metrics if m.textbook_edition == "Edition_1"]
-    ed2_classes = [m for m in class_metrics if m.textbook_edition == "Edition_2"]
+    editions = sorted({m.textbook_edition for m in class_metrics})
+    if len(editions) < 2:
+        return [], None, set()
+
+    ed_a, ed_b = editions[0], editions[1]
+    ed1_classes = [m for m in class_metrics if m.textbook_edition == ed_a]
+    ed2_classes = [m for m in class_metrics if m.textbook_edition == ed_b]
 
     pairs: list[FairMatchPair] = []
     matched_names: set[str] = set()
@@ -270,19 +283,21 @@ def _compute_pairs_and_winner(
             if ci_crosses_zero:
                 winner = "Inconclusive"
             else:
-                winner = "Edition_2" if diff_gain > 0 else "Edition_1"
+                winner = ed_b if diff_gain > 0 else ed_a
 
             eff_diff = round(c2.efficiency_per_hour - c1.efficiency_per_hour, 2)
             p_str = "p < 0.001" if p_val_clean < 0.001 else f"p = {p_val_clean:.4f}"
+            ed_a_ru, ed_b_ru = _display_edition(ed_a, "ru"), _display_edition(ed_b, "ru")
+            ed_a_kz, ed_b_kz = _display_edition(ed_a, "kz"), _display_edition(ed_b, "kz")
             explanation_ru = (
-                f"Сопоставимая пара ({c1.language}): {c1.class_name} (Издание 1, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
-                f"и {c2.class_name} (Издание 2, вход {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
-                f"Разница прироста: {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
+                f"Сопоставимая пара ({c1.language}): {c1.class_name} ({ed_a_ru}, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
+                f"и {c2.class_name} ({ed_b_ru}, вход {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
+                f"Разница прироста ({ed_b_ru} − {ed_a_ru}): {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
             )
             explanation_kz = (
-                f"Салыстырмалы жұп ({c1.language}): {c1.class_name} (1-басылым, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
-                f"және {c2.class_name} (2-басылым, кіріс {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
-                f"Өсім айырмасы: {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
+                f"Салыстырмалы жұп ({c1.language}): {c1.class_name} ({ed_a_kz}, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
+                f"және {c2.class_name} ({ed_b_kz}, кіріс {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
+                f"Өсім айырмасы ({ed_b_kz} − {ed_a_kz}): {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
             )
 
             pairs.append(
@@ -308,17 +323,34 @@ def _compute_pairs_and_winner(
             matched_names.add(c1.class_name)
             matched_names.add(c2.class_name)
 
+    # Causal honesty: with only 1 class per edition, textbook effect cannot be separated
+    # from teacher/class effect -> downgrade "green" to "yellow" with an explicit caveat.
+    unique_ed1_matched = {p.edition_1_class.class_name for p in pairs}
+    unique_ed2_matched = {p.edition_2_class.class_name for p in pairs}
+    if pairs and (len(unique_ed1_matched) < 2 or len(unique_ed2_matched) < 2):
+        for p in pairs:
+            if p.traffic_light == "green":
+                p.traffic_light = "yellow"
+            p.explanation_ru += (
+                " Осторожно: 1 класс на издание — статистически значимо в паре, "
+                "но эффект учителя/класса не исключён (нужно ≥ 2 параллелей)."
+            )
+            p.explanation_kz += (
+                " Ескерту: бір басылымға 1 сынып — жұпта статистикалық маңызды, "
+                "бірақ мұғалім/сынып әсері жоққа шығарылмайды (≥ 2 параллель қажет)."
+            )
+
     if not pairs:
         overall_winner = None
     else:
-        valid_winners = [p.winner_edition for p in pairs if p.winner_edition in ("Edition_1", "Edition_2")]
+        valid_winners = [p.winner_edition for p in pairs if p.winner_edition in (ed_a, ed_b)]
         if not valid_winners:
             overall_winner = "Inconclusive"
         elif len(set(valid_winners)) == 1:
             overall_winner = valid_winners[0]
         else:
             avg_diff = float(np.mean([p.diff_gain for p in pairs]))
-            overall_winner = "Edition_2" if avg_diff > 0 else "Edition_1"
+            overall_winner = ed_b if avg_diff > 0 else ed_a
 
     return pairs, overall_winner, matched_names
 
@@ -456,12 +488,18 @@ def compute_edition_comparison(
 
         if lang_pairs and all(p.traffic_light == "green" for p in lang_pairs):
             t_light: TrafficLight = "green"
-            s_ru = f"Страта {lang_val}: высокая статистическая надёжность (сопоставимая пара, n={total_n})."
-            s_kz = f"{lang_val} стратасы: жоғары статистикалық сенімділік (салыстырмалы жұп бар, n={total_n})."
+            s_ru = f"Страта {lang_val}: высокая статистическая надёжность ({len(lang_pairs)} сопоставимые пары, n={total_n})."
+            s_kz = f"{lang_val} стратасы: жоғары статистикалық сенімділік ({len(lang_pairs)} салыстырмалы жұп, n={total_n})."
         elif lang_pairs:
             t_light = "yellow"
-            s_ru = f"Страта {lang_val}: ограниченное доверие (проверьте часы/выборку)."
-            s_kz = f"{lang_val} стратасы: шектеулі сенімділік (сағат/таңдаманы тексеріңіз)."
+            s_ru = (
+                f"Страта {lang_val}: ограниченное доверие — 1 класс на издание "
+                f"(разница в паре значима, но эффект учителя/класса не исключён, n={total_n})."
+            )
+            s_kz = (
+                f"{lang_val} стратасы: шектеулі сенім — бір басылымға 1 сынып "
+                f"(жұптағы айырма маңызды, бірақ мұғалім/сынып әсері жоққа шығарылмайды, n={total_n})."
+            )
         else:
             t_light = "yellow" if has_small or len(editions) < 2 else "red"
             s_ru = (
@@ -494,9 +532,10 @@ def compute_edition_comparison(
     else:
         overall_light = "red"
 
+    all_editions = set(g_df["textbook_edition"].unique().tolist())
     simpson_reversal = (
-        fair_winner in ("Edition_1", "Edition_2")
-        and naive_winner in ("Edition_1", "Edition_2")
+        fair_winner in all_editions
+        and naive_winner in all_editions
         and fair_winner != naive_winner
     )
 
@@ -522,8 +561,8 @@ def compute_edition_comparison(
             c_high = None
 
         stable = (sub_fair_winner == fair_winner) if sub_pairs else False
-        winner_ru = "Издание 2" if fair_winner == "Edition_2" else ("Издание 1" if fair_winner == "Edition_1" else str(fair_winner))
-        winner_kz = "2-басылым" if fair_winner == "Edition_2" else ("1-басылым" if fair_winner == "Edition_1" else str(fair_winner))
+        winner_ru = _display_edition(fair_winner, "ru")
+        winner_kz = _display_edition(fair_winner, "kz")
         if not sub_pairs:
             note_ru = f"При исключении {m.class_name} исчезает сопоставимая пара FairMatch."
             note_kz = f"{m.class_name} алынып тасталса, FairMatch жұбы жоғалады."

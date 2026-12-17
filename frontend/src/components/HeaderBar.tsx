@@ -51,6 +51,21 @@ export function HeaderBar({
               <span className="hidden whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 xl:inline-block">
                 {isKz ? "ҮОБ №399 • ББЖМ-2024" : "ТУП №399 • МОДО-2024"}
               </span>
+              <span
+                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${
+                  datasetSource === "synthetic_modo_5grade.csv"
+                    ? "bg-amber-50 text-amber-800 ring-amber-200"
+                    : "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                }`}
+              >
+                {datasetSource === "synthetic_modo_5grade.csv"
+                  ? isKz
+                    ? "Демо (синтетика)"
+                    : "Демо-данные"
+                  : isKz
+                  ? "Өз CSV"
+                  : "Свои данные"}
+              </span>
             </div>
           </div>
 

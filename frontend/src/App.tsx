@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight } from "lucide-react";
 import {
   fetchCompareEditions,
   fetchOverview,
@@ -29,7 +29,7 @@ export function App() {
   const [threshold, setThreshold] = useState<number>(60);
   const [selectedGoal, setSelectedGoal] = useState<string>("5.1.2.16");
   const [editionPair, setEditionPair] = useState<[string, string] | null>(null);
-  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [datasetVersion, setDatasetVersion] = useState<number>(0);
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -80,12 +80,9 @@ export function App() {
     loadMainData();
   }, [loadMainData]);
 
-  function handleJumpStep(step: 1 | 2 | 3) {
+  function handleJumpStep(step: 1 | 2 | 3 | 4) {
     setActiveStep(step);
-    const el = document.getElementById(`step-${step}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleJumpToCompare(code: string) {
@@ -219,7 +216,7 @@ export function App() {
           </div>
         )}
 
-        {overview && (
+        {activeStep === 1 && overview && (
           <GoalRadarGrid
             overview={overview}
             tasks={tasks}
@@ -231,7 +228,7 @@ export function App() {
           />
         )}
 
-        {overview && comparison && (
+        {activeStep === 2 && overview && comparison && (
           <FairMatchArena
             comparison={comparison}
             goals={overview.goals}
@@ -242,7 +239,7 @@ export function App() {
           />
         )}
 
-        {rebalance && (
+        {activeStep === 3 && rebalance && (
           <KtpRebalancer
             rebalance={rebalance}
             uiLang={uiLang}
@@ -254,14 +251,54 @@ export function App() {
           />
         )}
 
-        <MethodologistMemo
-          pack={memoPack}
-          uiLang={uiLang}
-          memoLang={memoLang}
-          loading={memoLoading}
-          onMemoLangChange={handleMemoLangChange}
-          onGenerate={handleGenerateMemo}
-        />
+        {activeStep === 4 && (
+          <MethodologistMemo
+            pack={memoPack}
+            uiLang={uiLang}
+            memoLang={memoLang}
+            loading={memoLoading}
+            onMemoLangChange={handleMemoLangChange}
+            onGenerate={handleGenerateMemo}
+          />
+        )}
+
+        {/* Step Navigation Bar */}
+        <div className="no-print flex items-center justify-between pt-2">
+          <div>
+            {activeStep > 1 && (
+              <button
+                type="button"
+                onClick={() => handleJumpStep((activeStep - 1) as 1 | 2 | 3 | 4)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {uiLang === "kz" ? "Артқа" : "Назад"}
+              </button>
+            )}
+          </div>
+          <div>
+            {activeStep < 4 && (
+              <button
+                type="button"
+                onClick={() => handleJumpStep((activeStep + 1) as 1 | 2 | 3 | 4)}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800"
+              >
+                {activeStep === 1
+                  ? uiLang === "kz"
+                    ? "Келесі: Оқулықтарды салыстыру"
+                    : "Далее: Сравнить учебники"
+                  : activeStep === 2
+                  ? uiLang === "kz"
+                    ? "Келесі: Сағаттарды ауыстыру"
+                    : "Далее: Перенести часы КТП"
+                  : uiLang === "kz"
+                  ? "Келесі: Педкеңес жазбасы"
+                  : "Далее: Записка для педсовета"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
       </main>
 
       <footer className="no-print mx-auto mt-10 max-w-6xl border-t border-slate-200 px-4 pt-5 text-xs text-slate-500 sm:px-6">

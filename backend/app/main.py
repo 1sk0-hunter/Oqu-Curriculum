@@ -7,7 +7,13 @@ from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
-from app.config import DEFAULT_BASELINE_TOLERANCE, DEFAULT_MASTERY_THRESHOLD, FALLBACK_MODE, GEMINI_MODEL
+from app.config import (
+    ALLOWED_ORIGINS,
+    DEFAULT_BASELINE_TOLERANCE,
+    DEFAULT_MASTERY_THRESHOLD,
+    FALLBACK_MODE,
+    GEMINI_MODEL,
+)
 from app.schemas import (
     CompareEditionsResponse,
     DataQualityReport,
@@ -35,10 +41,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 store = DatasetStore()

@@ -3,6 +3,8 @@ import {
   AlertOctagon,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Scale,
   ShieldCheck,
@@ -65,6 +67,7 @@ export function FairMatchArena({
   uiLang,
 }: FairMatchArenaProps) {
   const [mode, setMode] = useState<"naive" | "fair">("fair");
+  const [showExtraStats, setShowExtraStats] = useState(false);
   const [showLoco, setShowLoco] = useState(false);
   const isKz = uiLang === "kz";
 
@@ -354,9 +357,9 @@ export function FairMatchArena({
             </div>
           )}
 
-          {/* FairMatch Pair + Chart */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-6">
+          {/* Primary Focus: FairMatch Pair Card */}
+          <div className="space-y-4">
+            <div className="space-y-4">
               {mainPair ? (
                 <div className="rounded-xl border border-brand-200 bg-brand-50/30 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -478,8 +481,32 @@ export function FairMatchArena({
                 </div>
               )}
 
+              {/* Secondary Stats Collapsible Toggle */}
+              <div className="border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowExtraStats((v) => !v)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  {showExtraStats ? (
+                    <ChevronUp className="h-4 w-4 text-brand-700" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-brand-700" />
+                  )}
+                  {showExtraStats
+                    ? isKz
+                      ? "Қосымша статистиканы жасыру"
+                      : "Скрыть подробную статистику"
+                    : isKz
+                    ? "Толық статистика: график, оқшауланған сыныптар (5А, 5Ә), страталар және LOCO"
+                    : "Показать подробную статистику (график, классы 5А/5Ә, страты, LOCO)"}
+                </button>
+              </div>
+
+              {showExtraStats && (
+              <div className="grid grid-cols-1 gap-5 pt-1 lg:grid-cols-12">
               {/* Isolated Classes */}
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 lg:col-span-6">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   {isKz
                     ? "Оқшауланған сыныптар (неге араластыруға болмайды)"
@@ -525,8 +552,6 @@ export function FairMatchArena({
                   </div>
                 ))}
               </div>
-            </div>
-
             {/* Right: ErrorBar Chart & Language Strata Trust */}
             <div className="space-y-4 lg:col-span-6">
               <div className="h-72 rounded-xl border border-slate-200 bg-white p-4">
@@ -653,6 +678,9 @@ export function FairMatchArena({
                   </div>
                 )}
               </div>
+            </div>
+            </div>
+            )}
             </div>
           </div>
         </div>

@@ -19,6 +19,14 @@ GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 FALLBACK_MODE: str = os.getenv("FALLBACK_MODE", "auto").strip().lower()
 LLM_TIMEOUT_SEC: float = float(os.getenv("LLM_TIMEOUT_SEC", "2.5"))
 BACKEND_PORT: int = int(os.getenv("BACKEND_PORT", "8000"))
+ALLOWED_ORIGINS: list[str] = [
+    origin.strip()
+    for origin in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
 
 BOOTSTRAP_ITERATIONS: int = 2000
 BOOTSTRAP_SEED: int = 42

@@ -10,8 +10,8 @@ interface HeaderBarProps {
   totalStudents: number;
   onOpenTasks: () => void;
   onOpenCsv: () => void;
-  activeStep: 1 | 2 | 3;
-  onJumpStep: (step: 1 | 2 | 3) => void;
+  activeStep: 1 | 2 | 3 | 4;
+  onJumpStep: (step: 1 | 2 | 3 | 4) => void;
 }
 
 export function HeaderBar({
@@ -28,10 +28,11 @@ export function HeaderBar({
 }: HeaderBarProps) {
   const isKz = uiLang === "kz";
 
-  const steps: Array<{ id: 1 | 2 | 3; label: string }> = [
-    { id: 1, label: isKz ? "1. Мақсаттар рентгені" : "1. Рентген целей" },
-    { id: 2, label: isKz ? "2. Оқулықтар (FairMatch)" : "2. Сравнение учебников" },
-    { id: 3, label: isKz ? "3. КТЖ және Құжат" : "3. Перенос часов КТП" },
+  const steps: Array<{ id: 1 | 2 | 3 | 4; label: string }> = [
+    { id: 1, label: isKz ? "1. Мәселе" : "1. Проблема" },
+    { id: 2, label: isKz ? "2. Оқулықтар" : "2. Учебники" },
+    { id: 3, label: isKz ? "3. Сағат ауыстыру" : "3. Перенос часов" },
+    { id: 4, label: isKz ? "4. Жазба және сабақ" : "4. Записка и урок" },
   ];
 
   return (

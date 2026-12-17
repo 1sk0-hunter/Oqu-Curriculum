@@ -42,6 +42,7 @@ export function KtpRebalancer({
   onAdjustHour,
   loading,
 }: KtpRebalancerProps) {
+  const [showVisualDetails, setShowVisualDetails] = useState(false);
   const [showBorderline, setShowBorderline] = useState(false);
   const isKz = uiLang === "kz";
 
@@ -203,9 +204,9 @@ export function KtpRebalancer({
         </div>
       )}
 
-      {/* Table + Chart Grid */}
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="overflow-x-auto lg:col-span-7">
+      {/* Clean Primary Hours Table */}
+      <div className="mt-5">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -315,9 +316,34 @@ export function KtpRebalancer({
             <span>{isKz ? rebalance.disclaimer_kz : rebalance.disclaimer_ru}</span>
           </div>
         </div>
+      </div>
 
+      {/* Collapsible Visuals & Class Breakdown Toggle */}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <button
+          type="button"
+          onClick={() => setShowVisualDetails((v) => !v)}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+        >
+          {showVisualDetails ? (
+            <ChevronUp className="h-4 w-4 text-brand-700" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-brand-700" />
+          )}
+          {showVisualDetails
+            ? isKz
+              ? "График пен сыныптық бөліністі жасыру"
+              : "Скрыть график и разбивку по классам"
+            : isKz
+            ? "График, 4 сынып бойынша болжам және шекаралық оқушыларды көрсету"
+            : "Показать график «До/После», разбивку по классам и пограничных учеников"}
+        </button>
+      </div>
+
+      {showVisualDetails && (
+      <div className="mt-4 space-y-5">
         {/* Before / After Chart */}
-        <div className="h-72 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5">
+        <div className="h-72 rounded-xl border border-slate-200 bg-white p-4">
           <div className="mb-2 text-sm font-bold text-ink">
             {isKz ? "Меңгеру үлесі (%) Дейін ↔ Кейін" : "Сравнение освоения (%) До ↔ После переноса"}
           </div>
@@ -352,7 +378,6 @@ export function KtpRebalancer({
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </div>
 
       {/* Per-class projection breakdown for target goal */}
       {rebalance.target_class_projections.length > 0 && (
@@ -459,6 +484,8 @@ export function KtpRebalancer({
             </div>
           )}
         </div>
+      )}
+      </div>
       )}
     </section>
   );

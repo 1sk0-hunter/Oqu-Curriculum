@@ -71,18 +71,16 @@ export function App() {
             hours_delta: isOptimized ? 1 : 0,
             threshold: debouncedThreshold,
           };
-      const [ov, cmp, reb, tg] = await Promise.all([
-        fetchOverview(debouncedThreshold),
-        fetchCompareEditions(
-          selectedGoal,
-          5.0,
-          debouncedThreshold,
-          editionPair?.[0],
-          editionPair?.[1]
-        ),
-        postRebalance(rebalancePayload),
-        fetchTeachingGroups(selectedGoal, debouncedThreshold),
-      ]);
+      const ov = await fetchOverview(debouncedThreshold);
+      const cmp = await fetchCompareEditions(
+        selectedGoal,
+        5.0,
+        debouncedThreshold,
+        editionPair?.[0],
+        editionPair?.[1]
+      );
+      const reb = await postRebalance(rebalancePayload);
+      const tg = await fetchTeachingGroups(selectedGoal, debouncedThreshold);
       setOverview(ov);
       setComparison(cmp);
       setRebalance(reb);

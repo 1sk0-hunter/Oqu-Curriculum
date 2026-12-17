@@ -13,19 +13,38 @@ import type {
 
 const BASE = "/api/v1";
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${url}`, init);
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
+async function requestJson<T>(url: string, init?: RequestInit, retries = 2): Promise<T> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const errBody = await res.json();
-      if (errBody?.detail) detail = String(errBody.detail);
-    } catch {
-      // ignore non-json error bodies
+      const res = await fetch(`${BASE}${url}`, init);
+      if (!res.ok) {
+        // Retry transient 500/502/503 proxy hiccups on Windows ephemeral ports
+        if (res.status >= 500 && attempt < retries) {
+          await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+          continue;
+        }
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errBody = await res.json();
+          if (errBody?.detail) detail = String(errBody.detail);
+        } catch {
+          // ignore non-json error bodies
+        }
+        throw new Error(detail);
+      }
+      return (await res.json()) as Promise<T>;
+    } catch (err) {
+      lastErr = err;
+      const isNetworkErr = err instanceof TypeError || (err instanceof Error && err.message === "Failed to fetch");
+      if (isNetworkErr && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+        continue;
+      }
+      throw err;
     }
-    throw new Error(detail);
   }
-  return res.json() as Promise<T>;
+  throw lastErr instanceof Error ? lastErr : new Error("Network error");
 }
 
 export function fetchOverview(threshold = 60): Promise<OverviewResponse> {

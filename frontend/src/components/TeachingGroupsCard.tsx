@@ -1,14 +1,21 @@
 import { useState } from "react";
-import { BookOpen, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, Users } from "lucide-react";
 import type { LangCode, TeachingGroupsResponse } from "../types/api";
 import { formatShortGoalName } from "../utils/format";
 
 interface TeachingGroupsCardProps {
   data: TeachingGroupsResponse;
   uiLang: LangCode;
+  selectedClass: string;
+  onSelectClass: (cls: string) => void;
 }
 
-export function TeachingGroupsCard({ data, uiLang }: TeachingGroupsCardProps) {
+export function TeachingGroupsCard({
+  data,
+  uiLang,
+  selectedClass,
+  onSelectClass,
+}: TeachingGroupsCardProps) {
   const isKz = uiLang === "kz";
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
@@ -45,9 +52,36 @@ export function TeachingGroupsCard({ data, uiLang }: TeachingGroupsCardProps) {
             </span>
           </h3>
         </div>
-        <span className="num-tabular rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-          {isKz ? `Барлығы: ${data.total_students} оқушы` : `Всего: ${data.total_students} учеников`}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onSelectClass("")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              selectedClass === ""
+                ? "bg-brand-700 text-white shadow-sm"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            {isKz ? "Барлық сыныптар" : "Все классы"}
+          </button>
+          {data.available_classes.map((cls) => (
+            <button
+              key={cls}
+              type="button"
+              onClick={() => onSelectClass(cls)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                selectedClass === cls
+                  ? "bg-brand-700 text-white shadow-sm"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {cls}
+            </button>
+          ))}
+          <span className="num-tabular ml-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+            {data.total_students} {isKz ? "оқ." : "уч."}
+          </span>
+        </div>
       </div>
 
       {/* 3 Simple Teaching Steps */}
@@ -110,13 +144,22 @@ export function TeachingGroupsCard({ data, uiLang }: TeachingGroupsCardProps) {
                   {isKz ? grp.action_kz : grp.action_ru}
                 </p>
 
-                <div className="mt-3 rounded-lg bg-white/90 p-2.5 text-xs text-slate-700 ring-1 ring-slate-200/70">
+                <div className="mt-3 rounded-lg bg-white/95 p-2.5 text-xs text-slate-700 ring-1 ring-slate-200/70">
                   <div className="font-bold text-slate-500">
-                    {isKz ? "Сабаққа тапсырма:" : "Задание для этой группы:"}
+                    {isKz ? "Сабаққа тапсырма:" : "Задание для группы:"}
                   </div>
-                  <div className="mt-1 leading-relaxed">
+                  <div className="mt-1 font-medium leading-relaxed text-ink">
                     {isKz ? grp.sample_task_kz : grp.sample_task_ru}
                   </div>
+                  {(grp.sample_answer_ru || grp.sample_answer_kz) && (
+                    <div className="mt-2 flex items-start gap-1.5 border-t border-slate-100 pt-1.5 text-xs text-emerald-900">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span>
+                        <b>{isKz ? "Жауабы:" : "Ответ:"}</b>{" "}
+                        {isKz ? grp.sample_answer_kz : grp.sample_answer_ru}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

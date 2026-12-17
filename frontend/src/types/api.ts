@@ -342,6 +342,8 @@ export interface TeachingGroup {
   action_kz: string;
   sample_task_ru: string;
   sample_task_kz: string;
+  sample_answer_ru: string;
+  sample_answer_kz: string;
   students: TeachingGroupStudent[];
 }
 
@@ -357,6 +359,8 @@ export interface TeachingGroupsResponse {
   goal_code: string;
   goal_title_ru: string;
   goal_title_kz: string;
+  selected_class: string | null;
+  available_classes: string[];
   threshold: number;
   total_students: number;
   groups: TeachingGroup[];

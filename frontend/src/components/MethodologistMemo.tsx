@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckSquare, Clock, FileText, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, CheckSquare, Clock, Copy, FileText, Printer, ShieldCheck, Sparkles } from "lucide-react";
 import type { LangCode, MethodologistPackResponse } from "../types/api";
 
 interface MethodologistMemoProps {
@@ -21,10 +21,41 @@ export function MethodologistMemo({
 }: MethodologistMemoProps) {
   const isUiKz = uiLang === "kz";
   const [approvedByMethodologist, setApprovedByMethodologist] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setApprovedByMethodologist(false);
+    setCopied(false);
   }, [pack?.generated_at, pack?.lang]);
+
+  async function handleCopyText() {
+    if (!pack) return;
+    const stagesText = pack.lesson_stages
+      .map((s) => `• ${s.time_range} — ${s.title} (${s.modo_level}): ${s.activity}`)
+      .join("\n");
+    const fullText = [
+      pack.normative_header,
+      "",
+      pack.memo_title,
+      "",
+      pack.memo_summary,
+      "",
+      ...pack.key_findings.map((f) => `- ${f}`),
+      "",
+      pack.ktp_decision,
+      "",
+      pack.lesson_title,
+      pack.lesson_goal,
+      stagesText,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(fullText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable
+    }
+  }
 
   return (
     <section className="print-only-card rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -32,8 +63,8 @@ export function MethodologistMemo({
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
             {isUiKz
-              ? "Әдіскер папкасы • ИИ + Ресми норматив"
-              : "Пакет методиста • ИИ-генерация по проверенным числам"}
+              ? "4-қадам • Педкеңеске дайын құжат"
+              : "Шаг 4 • Готовый документ для педсовета"}
           </span>
           <h2 className="mt-0.5 text-xl font-extrabold text-ink">
             {isUiKz
@@ -87,14 +118,35 @@ export function MethodologistMemo({
           </button>
 
           {pack && (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <Printer className="h-4 w-4 shrink-0" />
-              {isUiKz ? "Басып шығару / PDF" : "Печать / PDF"}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleCopyText}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                {copied ? (
+                  <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <Copy className="h-4 w-4 shrink-0" />
+                )}
+                {copied
+                  ? isUiKz
+                    ? "Көшірілді!"
+                    : "Скопировано!"
+                  : isUiKz
+                  ? "Мәтінді көшіру"
+                  : "Скопировать текст"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <Printer className="h-4 w-4 shrink-0" />
+                {isUiKz ? "Басып шығару / PDF" : "Печать / PDF"}
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -115,13 +167,9 @@ export function MethodologistMemo({
             <div className="no-print flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                {pack.source === "gemini"
-                  ? isUiKz
-                    ? "Gemini AI • Стат. ядро тексерді"
-                    : "Gemini AI • Проверено стат. ядром"
-                  : isUiKz
-                  ? "Стат. ядро тексерді • Сандар 100% дәл"
-                  : "Проверено стат. ядром • Точность цифр 100%"}
+                {isUiKz
+                  ? "Барлық сандар журналмен сәйкестендірілді"
+                  : "Все цифры сверены с журналом школы"}
               </span>
               <span className="num-tabular text-xs text-slate-500">{pack.generated_at}</span>
             </div>

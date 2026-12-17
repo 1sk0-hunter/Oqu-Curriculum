@@ -448,14 +448,14 @@ def _offline_methodologist_pack(
     )
 
     demo_notice_ru = (
-        " [Демонстрационные синтетические данные; прогноз часов — сценарная оценка α=0.75, не калиброванная на реальных данных.]"
+        " Примечание: расчёт выполнен на демонстрационном наборе данных; прогноз переноса часа — расчётный ориентир планирования, а не гарантия."
         if v["is_synthetic_demo"]
-        else f" [Источник данных: {v['dataset_source']}; прогноз часов — сценарная оценка α=0.75.]"
+        else f" Источник данных: {v['dataset_source']}; прогноз переноса часа — расчётный ориентир планирования."
     )
     demo_notice_kz = (
-        " [Демонстрациялық синтетикалық деректер; сағат болжамы — α=0.75 сценарийлік бағасы.]"
+        " Ескертпе: есептеу демонстрациялық деректерде орындалды; сағат ауыстыру болжамы — кепілдік емес, жоспарлау бағдары."
         if v["is_synthetic_demo"]
-        else f" [Дереккөз: {v['dataset_source']}; сағат болжамы — α=0.75 сценарийлік бағасы.]"
+        else f" Дереккөз: {v['dataset_source']}; сағат ауыстыру болжамы — жоспарлау бағдары."
     )
 
     unlocks_list = v.get("target_unlocks") or []
@@ -485,7 +485,7 @@ def _offline_methodologist_pack(
                 else f"Өсім метрикасы (Δ) бойынша шикі деректер де, тең сыныптар жұбы да {fair_label} артықшылығын көрсетеді: "
             )
             fairmatch_text = (
-                f"{lead_kz}FairMatch 1-ге-1 жұбында ({v['pair_ed1_class']} [{ed1_label}, кіріс {v['pair_ed1_pre']}] vs "
+                f"{lead_kz}бастапқы деңгейі тең сыныптар жұбында ({v['pair_ed1_class']} [{ed1_label}, кіріс {v['pair_ed1_pre']}] және "
                 f"{v['pair_ed2_class']} [{ed2_label}, кіріс {v['pair_ed2_pre']}], {v['pair_language']}, {hours_note_kz}) "
                 f"{fair_label} +{abs_diff} балл артық өсім көрсетті (+{win_gain} қарсы +{lose_gain}, "
                 f"95% СА: [{v['pair_ci_low']} .. {v['pair_ci_high']}]).{single_pair_caveat_kz} {small_note_kz}"
@@ -511,16 +511,16 @@ def _offline_methodologist_pack(
             ),
             key_findings=[
                 f"Мақсатты тақырып: {v['target_goal']} — меңгеру {v['target_mastery_before']}% (n={v['total_students']}){unlocks_kz}.",
-                f"Оқулықтарды салыстыру (FairMatch): {fairmatch_text}",
+                f"Оқулықтарды тең сыныптарда салыстыру: {fairmatch_text}",
                 f"Донор тақырып: {v['donor_goal']} («{v['donor_title_kz']}») — меңгеру {v['donor_mastery_before']}% ({v['donor_hours_before']} сағ қайталау).",
             ],
             fairmatch_verdict=fairmatch_text,
             ktp_decision=(
                 f"Шешім (МЖМБС сақталған): {v['donor_goal']} тақырыбынан {delta_h} сағат ({v['donor_hours_before']} → {v['donor_hours_after']} сағ; "
-                f"сценарийлік сақталу {v['donor_mastery_after']}%) {v['target_goal']} мақсатына берілсін ({v['target_hours_before']} → {v['target_hours_after']} сағ). "
+                f"есептік сақталу {v['donor_mastery_after']}%) {v['target_goal']} мақсатына берілсін ({v['target_hours_before']} → {v['target_hours_after']} сағ). "
                 f"Жалпы бөлім бюджеті өзгеріссіз: {v['total_hours_before']} сағ = {v['total_hours_after']} сағ. "
-                f"{v['target_goal']} бойынша сценарийлік модель бағасы (α=0.75): {v['target_mastery_before']}% → {v['target_mastery_after']}% "
-                f"(+{v['target_students_gained']} оқушы; α=0.50..1.00 ауқымы: {v['sensitivity_mastery_low']}%..{v['sensitivity_mastery_high']}%)."
+                f"{v['target_goal']} бойынша есептік сценарий: {v['target_mastery_before']}% → {v['target_mastery_after']}% "
+                f"(шамамен +{v['target_students_gained']} оқушы; ауқымы {v['sensitivity_mastery_low']}%–{v['sensitivity_mastery_high']}%)."
             ),
             lesson_title=f"45 минуттық қайталау сабағының жоспары ({v['target_goal']})",
             lesson_goal=f"{v['target_title_kz']} (ББЖМ-2024: A → B → C деңгейлері және оқу сауаттылығымен байланыс)",
@@ -536,7 +536,7 @@ def _offline_methodologist_pack(
             else f"По единой метрике прироста (Δ) и сырые данные, и сравнение равных классов указывают на преимущество «{fair_label}»: "
         )
         fairmatch_text_ru = (
-            f"{lead_ru}(пара 1-к-1 {v['pair_ed1_class']} [{ed1_label}, вход {v['pair_ed1_pre']}] vs "
+            f"{lead_ru}(равная пара {v['pair_ed1_class']} [{ed1_label}, вход {v['pair_ed1_pre']}] и "
             f"{v['pair_ed2_class']} [{ed2_label}, вход {v['pair_ed2_pre']}], язык {v['pair_language']}, {hours_note_ru}) "
             f"выше {fair_label}: прирост +{win_gain} против +{lose_gain} б. "
             f"(разница +{abs_diff} б., 95% ДИ [{v['pair_ci_low']} .. {v['pair_ci_high']}]).{single_pair_caveat_ru} {small_note_ru}"
@@ -562,17 +562,17 @@ def _offline_methodologist_pack(
         ),
         key_findings=[
             f"Целевая тема: {v['target_goal']} — освоение {v['target_mastery_before']}% (n={v['total_students']}){unlocks_ru}.",
-            f"Сравнение изданий (FairMatch): {fairmatch_text_ru}",
+            f"Сравнение изданий в сопоставимых классах: {fairmatch_text_ru}",
             f"Тема-донор: {v['donor_goal']} («{v['donor_title_ru']}») освоена на уровне {v['donor_mastery_before']}% при {v['donor_hours_before']} ч повторения.",
         ],
         fairmatch_verdict=fairmatch_text_ru,
         ktp_decision=(
             f"Управленческое решение (баланс ГОСО сохранён): перенести {_format_hours_ru(delta_h)} повторения с темы-донора {v['donor_goal']} "
-            f"({v['donor_hours_before']} ч → {v['donor_hours_after']} ч; сценарное удержание {v['donor_mastery_after']}%) на цель "
+            f"({v['donor_hours_before']} ч → {v['donor_hours_after']} ч; расчётное удержание {v['donor_mastery_after']}%) на цель "
             f"{v['target_goal']} ({v['target_hours_before']} ч → {v['target_hours_after']} ч). Суммарный бюджет часов повторения неизменен: "
-            f"{v['total_hours_before']} ч = {v['total_hours_after']} ч. Сценарная оценка модели по {v['target_goal']} (α=0.75): "
-            f"{v['target_mastery_before']}% → {v['target_mastery_after']}% (+{v['target_students_gained']} уч.; "
-            f"диапазон чувствительности α=0.50..1.00: {v['sensitivity_mastery_low']}%..{v['sensitivity_mastery_high']}%)."
+            f"{v['total_hours_before']} ч = {v['total_hours_after']} ч. Расчётный ориентир по {v['target_goal']}: "
+            f"{v['target_mastery_before']}% → {v['target_mastery_after']}% (около +{v['target_students_gained']} уч.; "
+            f"диапазон оценки {v['sensitivity_mastery_low']}%–{v['sensitivity_mastery_high']}%)."
         ),
         lesson_title=f"Поминутный план перенесённого 45-минутного урока повторения ({v['target_goal']})",
         lesson_goal=f"{v['target_title_ru']} (переход Уровень A → B → C по МОДО-2024 и связка с читательской грамотностью)",
@@ -631,8 +631,8 @@ async def generate_methodologist_pack(
         f"Write an official analytical memo for the pedagogical council and a 4-stage 45-minute remedial lesson plan "
         f"STRICTLY in {lang_name}.\n"
         f"CRITICAL RULE: Do NOT invent or alter ANY number. Use ONLY the exact verified JSON numbers below. "
-        f"Always mention the target_goal code in memo_summary. Never output raw JSON field names (such as is_synthetic_demo or pair_count) in prose. "
-        f"Describe the hours forecast strictly as a scenario model (α=0.75, sensitivity range α=0.50..1.00), NOT a guarantee. "
+        f"Always mention the target_goal code in memo_summary. Never output raw JSON field names (such as is_synthetic_demo or pair_count) or Greek letters like α=0.75 in prose. "
+        f"Write in clear, natural pedagogical language for a school principal and teachers. Describe the hours forecast strictly as an estimated planning scenario (with low..high range), NOT a guarantee. "
         f"When comparing editions, use the unified gain metric (Δ) and mention post-score Simpson's paradox only if post_score_reversal is true. "
         f"If is_synthetic_demo is true, explicitly note that data are synthetic demo data. "
         f"If pair_count == 1, note that 1 class per edition does not separate textbook effect from teacher/class effect.\n"

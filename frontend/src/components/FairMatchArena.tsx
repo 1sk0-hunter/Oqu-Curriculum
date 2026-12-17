@@ -22,7 +22,14 @@ import {
   YAxis,
 } from "recharts";
 import type { CompareEditionsResponse, GoalSummary, LangCode, TrafficLight } from "../types/api";
-import { formatEdition, formatEditionShort, formatHours, formatPValue, formatShortGoalName } from "../utils/format";
+import {
+  formatEdition,
+  formatEditionShort,
+  formatHours,
+  formatLanguageLabel,
+  formatPValue,
+  formatShortGoalName,
+} from "../utils/format";
 
 interface FairMatchArenaProps {
   comparison: CompareEditionsResponse;
@@ -133,7 +140,7 @@ export function FairMatchArena({
           >
             {goals.map((g) => (
               <option key={g.goal_code} value={g.goal_code}>
-                {g.goal_code} ({g.mastery_rate}%)
+                {formatShortGoalName(g.goal_code, uiLang)} • {g.goal_code} ({g.mastery_rate}%)
               </option>
             ))}
           </select>
@@ -148,7 +155,7 @@ export function FairMatchArena({
                   : "text-slate-700 hover:text-ink"
               }`}
             >
-              {isKz ? "Шикі салыстыру (қате)" : "Наивное сравнение (ошибка)"}
+              {isKz ? "Бәрін бірге қосу (Excel қатесі)" : "Все классы в кучу (ошибка Excel)"}
             </button>
             <button
               type="button"
@@ -159,7 +166,7 @@ export function FairMatchArena({
                   : "text-slate-700 hover:text-ink"
               }`}
             >
-              {isKz ? "FairMatch (әділ)" : "Сопоставимые классы (FairMatch)"}
+              {isKz ? "Тең сыныптарды салыстыру (әділ)" : "Равные по старту классы (честно)"}
             </button>
           </div>
         </div>
@@ -341,18 +348,18 @@ export function FairMatchArena({
                     </h3>
                     <p className="mt-1 text-sm text-emerald-900">
                       {isKz
-                        ? `Қорытынды балл бойынша шикі деректе ${naivePostWinnerLabel} алда болғанымен (${naiveEd1?.mean_post ?? "—"} vs ${naiveEd2?.mean_post ?? "—"}), ${mainPair.edition_1_class.class_name} пен ${mainPair.edition_2_class.class_name} 1-ге-1 жұбында ${fairWinnerLabel} қорытынды баллда да (${mainPair.edition_2_class.mean_post} vs ${mainPair.edition_1_class.mean_post}), өсімде де (+${Math.abs(mainPair.diff_gain)} б.) жоғары.`
-                        : `По среднему итогу в сырых данных выше ${naivePostWinnerLabel} (${naiveEd1?.mean_post ?? "—"} vs ${naiveEd2?.mean_post ?? "—"}), но в паре 1-к-1 ${mainPair.edition_1_class.class_name} vs ${mainPair.edition_2_class.class_name} (${mainPair.language}, ${formatHours(mainPair.edition_1_class.actual_hours, uiLang)}) выше ${fairWinnerLabel}: и по итогу (${mainPair.edition_2_class.mean_post} vs ${mainPair.edition_1_class.mean_post}), и по приросту Δ (+${Math.abs(mainPair.diff_gain)} б.).`}
+                        ? `Барлық сыныпты араластырғанда ${naivePostWinnerLabel} жоғары көрінеді (${naiveEd1?.mean_post ?? "—"} қарсы ${naiveEd2?.mean_post ?? "—"}), себебі оған күшті 5А кірген. Ал бастапқы деңгейі бірдей ${mainPair.edition_1_class.class_name} пен ${mainPair.edition_2_class.class_name} сыныптарын салыстырсақ, ${fairWinnerLabel} қорытынды баллда да (${mainPair.edition_2_class.mean_post} қарсы ${mainPair.edition_1_class.mean_post}), өсімде де (+${Math.abs(mainPair.diff_gain)} балл артық) алда.`
+                        : `Если смешать все классы, средний балл выше у «${naivePostWinnerLabel}» (${naiveEd1?.mean_post ?? "—"} против ${naiveEd2?.mean_post ?? "—"}) только за счёт сильного старта одного класса. А в двух одинаковых по старту классах (${mainPair.edition_1_class.class_name} и ${mainPair.edition_2_class.class_name}, ${formatHours(mainPair.edition_1_class.actual_hours, uiLang)}) «${fairWinnerLabel}» выше и по итогу (${mainPair.edition_2_class.mean_post} против ${mainPair.edition_1_class.mean_post}), и по росту (+${Math.abs(mainPair.diff_gain)} б.).`}
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                   <span className="num-tabular whitespace-nowrap rounded-lg bg-rose-100/90 px-2.5 py-1.5 text-rose-900">
-                    {isKz ? "Шикі итог:" : "Сырой итог:"} {naivePostWinnerLabel} ({naiveEd1?.mean_post} vs {naiveEd2?.mean_post})
+                    {isKz ? "Жалпы орташа:" : "Общее среднее:"} {naivePostWinnerLabel} ({naiveEd1?.mean_post} vs {naiveEd2?.mean_post})
                   </span>
                   <span className="text-emerald-700">→</span>
                   <span className="num-tabular whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-emerald-900 ring-1 ring-emerald-300">
-                    FairMatch: {fairPostWinnerLabel} ({mainPair.edition_2_class.mean_post} vs {mainPair.edition_1_class.mean_post})
+                    {isKz ? "Тең сыныптар:" : "Равные классы:"} {fairPostWinnerLabel} ({mainPair.edition_2_class.mean_post} vs {mainPair.edition_1_class.mean_post})
                   </span>
                 </div>
               </div>
@@ -368,13 +375,9 @@ export function FairMatchArena({
                     <div className="flex items-center gap-2">
                       <Scale className="h-4 w-4 shrink-0 text-brand-700" />
                       <span className="text-sm font-bold text-ink">
-                        {isKz ? "1-ге-1 жұп:" : "Пара 1-к-1:"}{" "}
+                        {isKz ? "Салыстырылған тең сыныптар:" : "Сравниваем равные по старту классы:"}{" "}
                         <span className="num-tabular text-brand-800">
-                          {mainPair.edition_1_class.class_name} vs {mainPair.edition_2_class.class_name}
-                        </span>
-                        <span className="ml-2 text-xs font-medium text-slate-500">
-                          ({comparison.independent_classes_count}{" "}
-                          {isKz ? "тәуелсіз сынып" : "независимых класса"})
+                          {mainPair.edition_1_class.class_name} и {mainPair.edition_2_class.class_name}
                         </span>
                       </span>
                     </div>
@@ -403,42 +406,35 @@ export function FairMatchArena({
                               </span>
                             )}
                           </div>
-                          <div className="mt-3 space-y-2 text-xs">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500">
-                                {isKz ? "Тіл / Сағат:" : "Параметры:"}
-                              </span>
-                              <span className="num-tabular whitespace-nowrap font-semibold text-ink">
-                                {cls.language} • {formatHours(cls.actual_hours, uiLang)} • n={cls.n}
-                              </span>
+                          <div className="mt-3 space-y-2.5 text-xs">
+                            <div className="text-slate-600">
+                              <span className="num-tabular font-semibold text-ink">
+                                {cls.n} {isKz ? "оқушы" : "учеников"}
+                              </span>{" "}
+                              • {formatLanguageLabel(cls.language, uiLang)} • {formatHours(cls.actual_hours, uiLang)}
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500">
-                                {isKz ? "Кіріс → Қорытынды:" : "Вход → Итог:"}
-                              </span>
-                              <span className="num-tabular whitespace-nowrap font-semibold text-ink">
-                                {cls.mean_pre} → {cls.mean_post}
-                              </span>
-                            </div>
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="text-slate-500">
-                                {isKz ? "Өсім (Δ):" : "Прирост (Δ):"}
-                              </span>
-                              <div className="text-right">
-                                <span className="num-tabular text-sm font-extrabold text-brand-700">
-                                  +{cls.mean_gain} {isKz ? "б." : "б."}
+
+                            <div className="rounded-lg bg-slate-50 p-2.5">
+                              <div className="flex items-center justify-between text-xs text-slate-500">
+                                <span>{isKz ? "Кіріс → Қорытынды балл" : "Входной → Итоговый балл"}</span>
+                                <span className="num-tabular font-bold text-ink">
+                                  {cls.mean_pre} → {cls.mean_post}
                                 </span>
-                                <div className="num-tabular text-xs text-slate-500">
-                                  95% {isKz ? "СА" : "ДИ"} [{cls.gain_ci_low}..{cls.gain_ci_high}]
-                                </div>
+                              </div>
+                              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div
+                                  className={`h-full rounded-full ${isWinner ? "bg-emerald-600" : "bg-slate-500"}`}
+                                  style={{ width: `${Math.min(cls.mean_post, 100)}%` }}
+                                />
                               </div>
                             </div>
-                            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
-                              <span className="text-slate-500">
-                                {isKz ? "Сағат ПӘК:" : "КПД часа:"}
+
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <span className="text-slate-600">
+                                {isKz ? "Орташа өсім:" : "Рост за тему:"}
                               </span>
-                              <span className="num-tabular whitespace-nowrap font-bold text-emerald-700">
-                                +{cls.efficiency_per_hour} {isKz ? "б./сағ" : "б./ч"}
+                              <span className="num-tabular rounded-md bg-brand-50 px-2.5 py-1 text-sm font-extrabold text-brand-800 ring-1 ring-brand-200">
+                                +{cls.mean_gain} {isKz ? "балл" : "балла"}
                               </span>
                             </div>
                           </div>
@@ -456,6 +452,28 @@ export function FairMatchArena({
                       {isKz ? "балл" : "б."}
                     </span>
                   </div>
+                  {comparison.isolated_classes.length > 0 && (
+                    <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
+                      <div className="font-bold text-slate-800">
+                        {isKz
+                          ? "Неліктен қалған сыныптар бұл жұпқа қосылмады:"
+                          : "Почему остальные классы вынесены отдельно (чтобы сравнение было честным):"}
+                      </div>
+                      <div className="mt-1.5 space-y-1">
+                        {comparison.isolated_classes.map((iso) => (
+                          <div key={iso.class_name} className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-extrabold text-ink">{iso.class_name}</span>
+                            <span className="text-slate-500">
+                              ({formatLanguageLabel(iso.language, uiLang)}, {formatEdition(iso.textbook_edition, uiLang)},{" "}
+                              {formatHours(iso.actual_hours, uiLang)}, {iso.n} {isKz ? "оқ." : "уч."}) —
+                            </span>
+                            <span>{isKz ? iso.reason_kz : iso.reason_ru}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {comparison.fair_match_pairs.length < 2 && (
                     <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />

@@ -59,3 +59,9 @@ export function formatShortGoalName(code: string, lang: LangCode, fallback?: str
   const map = lang === "kz" ? SHORT_GOAL_KZ : SHORT_GOAL_RU;
   return map[code] ?? fallback ?? code;
 }
+
+export function formatLanguageLabel(code: string, uiLang: LangCode): string {
+  if (code === "RU") return uiLang === "kz" ? "орыс тілі" : "рус. яз.";
+  if (code === "KZ") return uiLang === "kz" ? "қаз. тілі" : "каз. яз.";
+  return code;
+}

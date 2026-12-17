@@ -449,7 +449,23 @@ def test_hungarian_optimal_matching_and_multipair_loco(reset_store_after_test: T
 def test_excel_roundtrip_live_score_edit_and_teaching_groups(reset_store_after_test: TestClient) -> None:
     client = reset_store_after_test
 
-    # 1. Teaching groups for 5.1.2.16 must partition all 92 students into 3 groups + 3 steps
+    # 1. Teaching groups for all 5 goals must return distinct tasks with answers and support class filtering
+    seen_tasks: set[str] = set()
+    for g_code in ("5.1.2.14", "5.1.2.15", "5.1.2.16", "5.1.2.17", "5.1.2.18"):
+        tg_g = client.get(f"/api/v1/teaching-groups?goal_code={g_code}&threshold=60")
+        assert tg_g.status_code == 200
+        g_body = tg_g.json()
+        assert g_body["available_classes"] == ["5А", "5Б", "5В", "5Ә"]
+        assert all(grp["sample_answer_ru"] for grp in g_body["groups"])
+        assert all(grp["sample_answer_kz"] for grp in g_body["groups"])
+        seen_tasks.add(g_body["groups"][0]["sample_task_ru"])
+    assert len(seen_tasks) == 5
+
+    tg_cls = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60&class_name=5Б")
+    assert tg_cls.status_code == 200
+    assert tg_cls.json()["total_students"] == 26
+    assert tg_cls.json()["selected_class"] == "5Б"
+
     tg = client.get("/api/v1/teaching-groups?goal_code=5.1.2.16&threshold=60")
     assert tg.status_code == 200
     tg_data = tg.json()

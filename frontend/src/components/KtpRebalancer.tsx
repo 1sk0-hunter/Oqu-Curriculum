@@ -27,6 +27,7 @@ interface KtpRebalancerProps {
   rebalance: RebalanceResponse;
   uiLang: LangCode;
   isOptimized: boolean;
+  hasCustomAllocations?: boolean;
   onAutoOptimize: () => void;
   onReset: () => void;
   onAdjustHour: (goalCode: string, delta: number) => void;
@@ -37,6 +38,7 @@ export function KtpRebalancer({
   rebalance,
   uiLang,
   isOptimized,
+  hasCustomAllocations = false,
   onAutoOptimize,
   onReset,
   onAdjustHour,
@@ -94,14 +96,9 @@ export function KtpRebalancer({
   }));
 
   const transferredHours = targetRow ? Math.abs(targetRow.hours_diff) : 0;
-  const targetRoleLabel =
-    targetRow?.status_before === "critical"
-      ? isKz
-        ? "сыни мақсат"
-        : "критическая цель"
-      : isKz
-      ? "таңдалған мақсат"
-      : "выбранная цель";
+  const donorShort = formatShortGoalName(rebalance.donor_goal, uiLang);
+  const targetShort = formatShortGoalName(rebalance.target_goal, uiLang);
+  const showRecommendBtn = !isOptimized || hasCustomAllocations;
 
   return (
     <section id="step-3" className="scroll-mt-32 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -136,26 +133,19 @@ export function KtpRebalancer({
             • {isKz ? "МЖМБС сақталды" : "ГОСО соблюдён"}
           </span>
 
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onAutoOptimize}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60"
-          >
-            <Sparkles className="h-4 w-4 shrink-0" />
-            {isKz
-              ? "Ұсынылған сценарийді көрсету (+1 сағ)"
-              : "Показать рекомендуемый сценарий (+1 ч)"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportKtpCsv}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <Download className="h-4 w-4 shrink-0" />
-            {isKz ? "Сағат ауыстыру жиынтығы (CSV)" : "Сводка переноса часов (CSV)"}
-          </button>
+          {showRecommendBtn && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={onAutoOptimize}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              {isKz
+                ? "Ұсынылған сценарийді қосу (+1 сағ)"
+                : "Вернуть рекомендуемый план (+1 ч)"}
+            </button>
+          )}
 
           {isOptimized && (
             <button
@@ -165,9 +155,18 @@ export function KtpRebalancer({
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               <RotateCcw className="h-4 w-4 shrink-0" />
-              {isKz ? "«Дейін» қалпына қайтару" : "Сбросить к «До»"}
+              {isKz ? "Бастапқы жоспар («Дейін»)" : "Исходный план («До»)"}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleExportKtpCsv}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            {isKz ? "Кестені жүктеу (CSV)" : "Скачать таблицу (CSV)"}
+          </button>
         </div>
       </div>
 
@@ -180,19 +179,19 @@ export function KtpRebalancer({
               <div className="text-sm">
                 <span className="font-bold text-ink">
                   {isKz
-                    ? `${rebalance.donor_goal} (донор) тақырыбынан ${formatHoursWord(transferredHours, uiLang)} → ${rebalance.target_goal} (${targetRoleLabel}) мақсатына берілді.`
-                    : `Перенесено: ${formatHoursWord(transferredHours, uiLang)} повторения с ${rebalance.donor_goal} (донор) → ${rebalance.target_goal} (${targetRoleLabel}).`}
+                    ? `«${donorShort}» тақырыбынан ${formatHoursWord(transferredHours, uiLang)} → «${targetShort}» тақырыбына ауыстырылды.`
+                    : `Перенесли ${formatHoursWord(transferredHours, uiLang)} повторения с темы «${donorShort}» на тему «${targetShort}».`}
                 </span>
                 <p className="mt-0.5 text-sm text-slate-700">
                   {isKz
-                    ? `Сценарийлік модель бағасы (${targetRow.goal_code}, α=${rebalance.alpha_diminishing}): ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы ${rebalance.threshold}% шегінен өтуі ықтимал).`
-                    : `Сценарная оценка модели (${targetRow.goal_code}, α=${rebalance.alpha_diminishing}): ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (оценочно +${targetRow.students_gained} уч. выше порога ${rebalance.threshold}%).`}
+                    ? `Есептік бағдар (кепілдік емес): меңгеру үлесі ${targetRow.mastery_before}% → ~${targetRow.mastery_after}% (шекаралық аймақтағы шамамен +${targetRow.students_gained} оқушыға көмек).`
+                    : `Расчётный ориентир (не гарантия): доля освоивших вырастет с ${targetRow.mastery_before}% до ~${targetRow.mastery_after}% (помощь для ~${targetRow.students_gained} учеников из пограничной зоны).`}
                 </p>
                 {rebalance.sensitivity && (
                   <p className="num-tabular mt-1 text-xs font-medium text-slate-600">
                     {isKz
-                      ? `Сезімталдық ауқымы (α=0.50..1.00): ${rebalance.sensitivity.mastery_low}%..${rebalance.sensitivity.mastery_high}% (+${rebalance.sensitivity.students_low}..+${rebalance.sensitivity.students_high} оқушы)`
-                      : `Диапазон чувствительности модели (α=0.50..1.00): ${rebalance.sensitivity.mastery_low}%..${rebalance.sensitivity.mastery_high}% (+${rebalance.sensitivity.students_low}..+${rebalance.sensitivity.students_high} уч.)`}
+                      ? `Есептік ауқым: сақ бағалауда ${rebalance.sensitivity.mastery_low}% (+${rebalance.sensitivity.students_low} оқ.) — қолайлы жағдайда ${rebalance.sensitivity.mastery_high}% (+${rebalance.sensitivity.students_high} оқ.).`
+                      : `Вилка расчёта: от ${rebalance.sensitivity.mastery_low}% (+${rebalance.sensitivity.students_low} уч.) при осторожной оценке до ${rebalance.sensitivity.mastery_high}% (+${rebalance.sensitivity.students_high} уч.) при оптимистичной.`}
                   </p>
                 )}
               </div>
@@ -221,15 +220,16 @@ export function KtpRebalancer({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rebalance.goals_plan.map((g) => {
-                const isTarget = g.goal_code === "5.1.2.16";
-                const isDonor = g.goal_code === "5.1.2.17";
+                const isReceiver = g.hours_diff > 0;
+                const isGiver = g.hours_diff < 0;
+                const isFocusDefault = !isOptimized && g.goal_code === "5.1.2.16";
                 return (
                   <tr
                     key={g.goal_code}
                     className={
-                      g.hours_diff > 0
+                      isReceiver
                         ? "bg-emerald-50/40"
-                        : g.hours_diff < 0
+                        : isGiver
                         ? "bg-amber-50/40"
                         : ""
                     }
@@ -240,14 +240,19 @@ export function KtpRebalancer({
                           {formatShortGoalName(g.goal_code, uiLang)}
                         </span>
                         <span className="code-chip text-xs text-slate-400">{g.goal_code}</span>
-                        {isTarget && (
-                          <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
-                            ФОКУС
+                        {isReceiver && (
+                          <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                            +{g.hours_diff} {isKz ? "сағ" : "ч"}
                           </span>
                         )}
-                        {isDonor && (
-                          <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                            ДОНОР
+                        {isGiver && (
+                          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+                            {g.hours_diff} {isKz ? "сағ (донор)" : "ч (донор)"}
+                          </span>
+                        )}
+                        {isFocusDefault && (
+                          <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
+                            {isKz ? "Қиын тақырып" : "Сложная тема"}
                           </span>
                         )}
                       </div>
@@ -315,8 +320,12 @@ export function KtpRebalancer({
           </table>
 
           <div className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-            <span>{isKz ? rebalance.disclaimer_kz : rebalance.disclaimer_ru}</span>
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
+            <span>
+              {isKz
+                ? "Кеңес: «−» және «+» батырмаларымен сағаттарды қолмен өзгертуге болады — жалпы сағат саны (10 сағ) автоматты түрде сақталады."
+                : "Подсказка: кнопками «−» и «+» вы можете вручную перераспределить часы по-своему — общая сумма часов (10 ч) сохранится автоматически, и записка на Шаге 4 учтёт ваш выбор."}
+            </span>
           </div>
         </div>
       </div>
@@ -345,6 +354,9 @@ export function KtpRebalancer({
 
       {showVisualDetails && (
       <div className="mt-4 space-y-5">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-600">
+          {isKz ? rebalance.disclaimer_kz : rebalance.disclaimer_ru}
+        </div>
         {/* Before / After Chart */}
         <div className="h-72 rounded-xl border border-slate-200 bg-white p-4">
           <div className="mb-2 text-sm font-bold text-ink">

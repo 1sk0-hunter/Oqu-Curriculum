@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Download, FileSpreadsheet, RotateCcw, Upload, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Download, FileSpreadsheet, RotateCcw, Upload, X } from "lucide-react";
 import {
   fetchDatasetPreview,
   getDatasetDownloadUrl,
@@ -9,7 +9,7 @@ import {
   uploadDatasetCsv,
 } from "../api/client";
 import type { DatasetPreviewResponse, LangCode } from "../types/api";
-import { formatShortGoalName } from "../utils/format";
+import { formatEditionShort, formatLanguageLabel, formatShortGoalName } from "../utils/format";
 
 interface CsvInspectorModalProps {
   open: boolean;
@@ -30,6 +30,7 @@ export function CsvInspectorModal({
   const [goalFilter, setGoalFilter] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [showSchemaHelp, setShowSchemaHelp] = useState(false);
   const [edits, setEdits] = useState<Record<string, { pre: string; post: string }>>({});
   const [busy, setBusy] = useState(false);
 
@@ -176,10 +177,10 @@ export function CsvInspectorModal({
               onChange={(e) => setGoalFilter(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
             >
-              <option value="">{isKz ? "Барлық мақсаттар" : "Все цели"}</option>
+              <option value="">{isKz ? "Барлық тақырыптар" : "Все темы"}</option>
               {preview?.quality.goals.map((g) => (
                 <option key={g} value={g}>
-                  {g}
+                  {formatShortGoalName(g, uiLang)} ({g})
                 </option>
               ))}
             </select>
@@ -226,11 +227,32 @@ export function CsvInspectorModal({
           </div>
         </div>
 
-        <div className="border-b border-slate-100 bg-brand-50/40 px-6 py-2 text-xs font-medium text-slate-600">
-          {isKz
-            ? "Кеңес: кез келген оқушының балын кестеде тікелей өзгертіп ✓ басыңыз — барлық бет бірден қайта есептеледі. Тек дербес дерексіз ID жүктеңіз."
-            : "Совет: измените балл любого ученика прямо в таблице и нажмите ✓ — весь сайт сразу пересчитается. Загружайте только обезличенные ID (без ФИО и ИИН)."}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-brand-50/40 px-6 py-2 text-xs font-medium text-slate-600">
+          <span>
+            {isKz
+              ? "Кеңес: бағаны өзгертіп Enter немесе «Сақтау» басыңыз — барлық бет қайта есептеледі. Тек дербес дерексіз ID жүктеңіз."
+              : "Совет: измените балл ученика и нажмите Enter или «Сохранить» — весь сайт сразу пересчитается. Загружайте только обезличенные ID (без ФИО и ИИН)."}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowSchemaHelp((v) => !v)}
+            className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline"
+          >
+            {isKz ? "Excel бағандарына қойылатын талаптар" : "Какие колонки нужны в Excel?"}
+            {showSchemaHelp ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
         </div>
+
+        {showSchemaHelp && (
+          <div className="border-b border-slate-100 bg-slate-50 px-6 py-2.5 text-xs text-slate-600">
+            {isKz
+              ? "Excel (.xlsx) немесе CSV файлындағы бағандар (үлгіні жоғарыдағы «Excel (.xlsx)» батырмасымен жүктеп алыңыз): "
+              : "Обязательные колонки в файле Excel (.xlsx) или CSV (проще всего нажать «Скачать Excel (.xlsx)» выше и заполнить по образцу): "}
+            <span className="code-chip text-slate-800">
+              student_id, class_name, language, goal_code, textbook_edition, actual_hours, review_hours_plan, pre_score, post_score
+            </span>
+          </div>
+        )}
 
         {savedNotice && (
           <div className="mx-6 mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
@@ -249,41 +271,16 @@ export function CsvInspectorModal({
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead className="sticky top-0 bg-slate-100 text-xs font-semibold text-slate-700">
               <tr>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Оқушы" : "Ученик"}</div>
-                  <div className="font-normal text-slate-400">student_id</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Сынып" : "Класс"}</div>
-                  <div className="font-normal text-slate-400">class_name</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Тіл" : "Язык"}</div>
-                  <div className="font-normal text-slate-400">language</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "ҮОБ коды" : "Код ТУП"}</div>
-                  <div className="font-normal text-slate-400">goal_code</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Басылым" : "Издание"}</div>
-                  <div className="font-normal text-slate-400">textbook_edition</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Нақты сағ." : "Факт. ч"}</div>
-                  <div className="font-normal text-slate-400">actual_hours</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Қайт. сағ." : "План повт."}</div>
-                  <div className="font-normal text-slate-400">review_hours_plan</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Кіріс" : "Вход"}</div>
-                </th>
-                <th className="px-3 py-2.5">
-                  <div>{isKz ? "Қорытынды" : "Итог"}</div>
-                </th>
-                <th className="px-3 py-2.5 text-right">{isKz ? "Сақтау" : "Правка"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Оқушы (ID)" : "Ученик (ID)"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Сынып" : "Класс"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Тіл" : "Язык"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Тақырып" : "Тема"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Оқулық" : "Учебник"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Өтілген сағ." : "Уроков"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Қайталау" : "Повт."}</th>
+                <th className="px-3 py-2.5">{isKz ? "Кіріс балл" : "Вход"}</th>
+                <th className="px-3 py-2.5">{isKz ? "Қорытынды" : "Итог"}</th>
+                <th className="px-3 py-2.5 text-right">{isKz ? "Әрекет" : "Действие"}</th>
               </tr>
             </thead>
             <tbody className="num-tabular divide-y divide-slate-100">
@@ -295,14 +292,18 @@ export function CsvInspectorModal({
                 <tr key={i} className="hover:bg-slate-50">
                   <td className="px-3 py-2 font-medium">{r.student_id}</td>
                   <td className="px-3 py-2 font-semibold">{r.class_name}</td>
-                  <td className="px-3 py-2">{r.language}</td>
+                  <td className="px-3 py-2 text-xs text-slate-600">
+                    {formatLanguageLabel(String(r.language), uiLang)}
+                  </td>
                   <td className="px-3 py-2">
                     <div className="font-semibold text-ink">
                       {formatShortGoalName(String(r.goal_code), uiLang)}
                     </div>
                     <div className="code-chip text-xs text-slate-400">{r.goal_code}</div>
                   </td>
-                  <td className="px-3 py-2">{r.textbook_edition}</td>
+                  <td className="px-3 py-2 text-xs font-medium text-slate-700">
+                    {formatEditionShort(String(r.textbook_edition), uiLang)}
+                  </td>
                   <td className="px-3 py-2">{r.actual_hours}</td>
                   <td className="px-3 py-2">{r.review_hours_plan}</td>
                   <td className="px-3 py-2">
@@ -312,6 +313,9 @@ export function CsvInspectorModal({
                       max={100}
                       step={1}
                       value={draft ? draft.pre : String(r.pre_score)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void handleSaveRow(r);
+                      }}
                       onChange={(e) =>
                         setEdits((prev) => ({
                           ...prev,
@@ -328,6 +332,9 @@ export function CsvInspectorModal({
                       max={100}
                       step={1}
                       value={draft ? draft.post : String(r.post_score)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void handleSaveRow(r);
+                      }}
                       onChange={(e) =>
                         setEdits((prev) => ({
                           ...prev,
@@ -343,10 +350,10 @@ export function CsvInspectorModal({
                         type="button"
                         disabled={busy}
                         onClick={() => handleSaveRow(r)}
-                        className="inline-flex items-center gap-1 rounded-md bg-brand-700 px-2 py-1 text-xs font-bold text-white hover:bg-brand-800"
-                        title={isKz ? "Сақтау" : "Сохранить баллы"}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-brand-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-800"
                       >
                         <Check className="h-3.5 w-3.5" />
+                        {isKz ? "Сақтау" : "Сохранить"}
                       </button>
                     )}
                   </td>

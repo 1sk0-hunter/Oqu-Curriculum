@@ -365,6 +365,8 @@ class TeachingGroup(BaseModel):
     action_kz: str
     sample_task_ru: str
     sample_task_kz: str
+    sample_answer_ru: str = ""
+    sample_answer_kz: str = ""
     students: list[TeachingGroupStudent]
 
 
@@ -380,6 +382,8 @@ class TeachingGroupsResponse(BaseModel):
     goal_code: str
     goal_title_ru: str
     goal_title_kz: str
+    selected_class: Optional[str] = None
+    available_classes: list[str] = Field(default_factory=list)
     threshold: float
     total_students: int
     groups: list[TeachingGroup]

@@ -34,6 +34,7 @@ export function App() {
   const [selectedGoal, setSelectedGoal] = useState<string>("5.1.2.16");
   const [editionPair, setEditionPair] = useState<[string, string] | null>(null);
   const [customAllocations, setCustomAllocations] = useState<Record<string, number> | null>(null);
+  const [teachingClassFilter, setTeachingClassFilter] = useState<string>("");
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [datasetVersion, setDatasetVersion] = useState<number>(0);
 
@@ -80,7 +81,12 @@ export function App() {
         editionPair?.[1]
       );
       const reb = await postRebalance(rebalancePayload);
-      const tg = await fetchTeachingGroups(selectedGoal, debouncedThreshold);
+      const lessonGoal = reb.target_goal || selectedGoal;
+      const tg = await fetchTeachingGroups(
+        lessonGoal,
+        debouncedThreshold,
+        teachingClassFilter || undefined
+      );
       setOverview(ov);
       setComparison(cmp);
       setRebalance(reb);
@@ -88,7 +94,15 @@ export function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка загрузки данных с сервера FastAPI");
     }
-  }, [debouncedThreshold, selectedGoal, editionPair, customAllocations, isOptimized, datasetVersion]);
+  }, [
+    debouncedThreshold,
+    selectedGoal,
+    editionPair,
+    customAllocations,
+    teachingClassFilter,
+    isOptimized,
+    datasetVersion,
+  ]);
 
   useEffect(() => {
     loadMainData();
@@ -97,6 +111,9 @@ export function App() {
   function handleJumpStep(step: 1 | 2 | 3 | 4) {
     setActiveStep(step);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (step === 4 && !memoPack && !memoLoading) {
+      void handleGenerateMemo(memoLang);
+    }
   }
 
   function handleJumpToCompare(code: string) {
@@ -108,6 +125,7 @@ export function App() {
     setRebalanceLoading(true);
     try {
       setCustomAllocations(null);
+      setMemoPack(null);
       const reb = await postRebalance({
         donor_goal: "5.1.2.17",
         target_goal: "5.1.2.16",
@@ -125,6 +143,7 @@ export function App() {
     setRebalanceLoading(true);
     try {
       setCustomAllocations(null);
+      setMemoPack(null);
       const reb = await postRebalance({
         donor_goal: "5.1.2.17",
         target_goal: "5.1.2.16",
@@ -166,6 +185,7 @@ export function App() {
     setRebalanceLoading(true);
     try {
       setCustomAllocations(allocations);
+      setMemoPack(null);
       const reb = await postRebalance({
         custom_allocations: allocations,
         threshold: debouncedThreshold,
@@ -263,12 +283,20 @@ export function App() {
               rebalance={rebalance}
               uiLang={uiLang}
               isOptimized={isOptimized}
+              hasCustomAllocations={Boolean(customAllocations)}
               onAutoOptimize={handleAutoOptimize}
               onReset={handleResetRebalance}
               onAdjustHour={handleAdjustHour}
               loading={rebalanceLoading}
             />
-            {teachingGroups && <TeachingGroupsCard data={teachingGroups} uiLang={uiLang} />}
+            {teachingGroups && (
+              <TeachingGroupsCard
+                data={teachingGroups}
+                uiLang={uiLang}
+                selectedClass={teachingClassFilter}
+                onSelectClass={setTeachingClassFilter}
+              />
+            )}
           </>
         )}
 
@@ -363,6 +391,7 @@ export function App() {
           setMemoPack(null);
           setEditionPair(null);
           setCustomAllocations(null);
+          setTeachingClassFilter("");
           setDatasetVersion((v) => v + 1);
         }}
       />

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Flame, Layers, ShieldAlert, Users } from "lucide-react";
 import type { GoalSummary, LangCode, OverviewResponse, TaskItem } from "../types/api";
-import { formatHours, formatShortGoalName } from "../utils/format";
+import { formatEditionShort, formatHours, formatLanguageLabel, formatShortGoalName } from "../utils/format";
 
 interface GoalRadarGridProps {
   overview: OverviewResponse;
@@ -72,6 +72,7 @@ export function GoalRadarGrid({
       : "bg-emerald-100 text-emerald-800";
 
   const linkedTasks = tasks.filter((t) => t.goal_code === selectedGoal);
+  const activeGoal = byCode[selectedGoal] ?? lowestGoal;
 
   const renderNode = (code: string, subtitle: string, extraTag?: string) => {
     const g = byCode[code];
@@ -252,8 +253,8 @@ export function GoalRadarGrid({
           </div>
           <p className="text-sm text-slate-500">
             {isKz
-              ? "Екі тармақ (5.1.2.16 және донор 5.1.2.17) → 5.1.2.18 мақсатына апарады"
-              : "Обе ветки (фокус 5.1.2.16 и донор 5.1.2.17) сходятся в цели 5.1.2.18"}
+              ? "Кез келген тақырыпты басып, 4 сыныптың нәтижесін және тапсырмаларын көріңіз"
+              : "Нажмите на любую тему, чтобы увидеть результаты по классам и примеры заданий"}
           </p>
         </div>
 
@@ -276,8 +277,8 @@ export function GoalRadarGrid({
               </span>
               <span>
                 {isKz
-                  ? "5.1.2.17 мақсаты меңгерілген — 1 сағатты 5.1.2.16-ға беруге болады"
-                  : "Тема 5.1.2.17 освоена с запасом → можно перенести +1 ч на 5.1.2.16 (обе ведут к 5.1.2.18)"}
+                  ? "Бірдей бөліммен қосуды оқушылар жақсы біледі — 1 сағатты бөлшектерді салыстыруға ауыстыруға болады"
+                  : "Сложение с одинаковым знаменателем дети уже знают отлично — отсюда можно без потерь взять 1 урок на сравнение дробей"}
               </span>
             </div>
             <div className="sm:w-80">
@@ -290,8 +291,124 @@ export function GoalRadarGrid({
           </div>
         </div>
 
-        {/* Collapsible Details Toggle (Tasks + Full Table) */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+        {/* Live Selected Topic Inspector (4 Classes + Sample Tasks) */}
+        {activeGoal && (
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-extrabold text-ink">
+                    {formatShortGoalName(activeGoal.goal_code, uiLang)}
+                  </span>
+                  <span className="code-chip rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
+                    {activeGoal.goal_code}
+                  </span>
+                  {statusPill(activeGoal, isKz)}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  {isKz ? activeGoal.title_kz : activeGoal.title_ru}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onJumpToCompare(activeGoal.goal_code)}
+                className="whitespace-nowrap rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
+              >
+                {isKz ? "Осы тақырып бойынша оқулықтарды салыстыру →" : "Сравнить учебники по этой теме →"}
+              </button>
+            </div>
+
+            {/* 4 Classes Breakdown for Selected Topic */}
+            {activeGoal.class_breakdown.length > 0 && (
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {activeGoal.class_breakdown.map((cb) => {
+                  const barCls =
+                    cb.mastery_rate < 55
+                      ? "bg-rose-500"
+                      : cb.mastery_rate < 75
+                      ? "bg-amber-500"
+                      : "bg-emerald-600";
+                  return (
+                    <div
+                      key={cb.class_name}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-sm font-extrabold text-ink">{cb.class_name}</span>
+                        <span className="text-xs font-medium text-slate-500">
+                          {formatEditionShort(cb.textbook_edition, uiLang)} • {formatLanguageLabel(cb.language, uiLang)}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-baseline justify-between">
+                        <span className="num-tabular text-xl font-extrabold text-ink">
+                          {cb.mastery_rate}%
+                        </span>
+                        <span className="num-tabular text-xs text-slate-500">
+                          {isKz
+                            ? `${cb.mastered_count}/${cb.n} оқушы`
+                            : `${cb.mastered_count} из ${cb.n} уч.`}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={`h-full rounded-full ${barCls}`}
+                          style={{ width: `${Math.min(cb.mastery_rate, 100)}%` }}
+                        />
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-slate-500">
+                        <span className="num-tabular">
+                          {isKz ? "Балл:" : "Балл:"} {cb.mean_pre} → <b className="text-ink">{cb.mean_post}</b>
+                        </span>
+                        <span>
+                          {formatHours(cb.actual_hours, uiLang)}
+                          {cb.is_small_sample ? (isKz ? " • аз топ" : " • малая гр.") : ""}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Inline Sample Tasks for Selected Topic */}
+            {linkedTasks.length > 0 && (
+              <div className="mt-4 border-t border-slate-200/80 pt-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <Layers className="h-3.5 w-3.5 text-brand-700" />
+                    {isKz
+                      ? "Осы тақырыптағы бақылау тапсырмаларының үлгісі:"
+                      : "Примеры заданий из диагностики по этой теме:"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenTasks}
+                    className="text-xs font-semibold text-brand-700 hover:underline"
+                  >
+                    {isKz ? "Барлық 10 тапсырма және өз есебіңді тексеру →" : "Все 10 заданий / проверить своё →"}
+                  </button>
+                </div>
+                <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {linkedTasks.map((t) => (
+                    <div
+                      key={t.id}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-slate-700"
+                    >
+                      <span className="mr-2 inline-block rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
+                        {isKz ? `${t.modo_level} деңгейі` : `Уровень ${t.modo_level}`}
+                      </span>
+                      {isKz ? t.task_text_kz : t.task_text_ru}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Collapsible Expert Table Toggle */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
           <button
             type="button"
             onClick={() => setShowDetails((v) => !v)}
@@ -307,61 +424,10 @@ export function GoalRadarGrid({
                 ? "Сарапшылар мен қазыларға арналған кестені жасыру"
                 : "Скрыть блок для экспертов и жюри"
               : isKz
-              ? "Сарапшылар мен қазыларға: 95% СА кестесі және тапсырмалар"
-              : "Для экспертов и жюри: таблица с 95% ДИ и задания"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onJumpToCompare(selectedGoal)}
-            className="whitespace-nowrap rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-800 transition hover:bg-brand-100"
-          >
-            {isKz
-              ? `${selectedGoal} бойынша оқулықтарды салыстыру →`
-              : `Сравнить учебники по ${selectedGoal} →`}
+              ? "Сарапшылар мен қазыларға: барлық 5 мақсат бойынша 95% СА жиынтық кестесі"
+              : "Для экспертов и жюри: сводная таблица с 95% ДИ по всем 5 целям"}
           </button>
         </div>
-
-        {/* Inline Linked Tasks Preview Strip (Brief Item 1) */}
-        {showDetails && linkedTasks.length > 0 && (
-          <div className="mt-5 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                <Layers className="h-4 w-4 shrink-0 text-brand-700" />
-                <span>
-                  {isKz
-                    ? `${selectedGoal} мақсатына байланған диагностикалық тапсырмалар:`
-                    : `Привязанные задания диагностики к цели ${selectedGoal} (уровни МОДО A / B / C):`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenTasks}
-                className="whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 transition hover:bg-brand-50"
-              >
-                {isKz ? "Барлық 10 тапсырма / Тексеру →" : "Все 10 заданий / Проверить своё →"}
-              </button>
-            </div>
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-              {linkedTasks.map((t) => (
-                <div
-                  key={t.id}
-                  className="rounded-xl border border-slate-200 bg-white p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="code-chip text-xs font-bold text-brand-800">{t.goal_code}</span>
-                    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
-                      {isKz ? `${t.modo_level} деңгейі` : `Уровень ${t.modo_level}`}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                    {isKz ? t.task_text_kz : t.task_text_ru}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Full Diagnostic Table */}
         {showDetails && (

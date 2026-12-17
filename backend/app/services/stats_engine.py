@@ -26,6 +26,8 @@ from app.schemas import (
     NormativeSources,
     OverviewResponse,
     StatusColor,
+    ToleranceSensitivityResponse,
+    ToleranceSensitivityRow,
     TrafficLight,
 )
 
@@ -568,4 +570,61 @@ def compute_edition_comparison(
         language_strata=language_strata,
         overall_traffic_light=overall_light,
         loco_stress_test=loco_rows,
+    )
+
+
+SENSITIVITY_TOLERANCES: tuple[float, ...] = (2.0, 3.0, 5.0, 8.0, 10.0, 15.0, 20.0, 30.0)
+
+
+def compute_tolerance_sensitivity(
+    df: pd.DataFrame,
+    goal_code: str = "5.1.2.16",
+    default_tol: float = DEFAULT_BASELINE_TOLERANCE,
+    threshold: float = DEFAULT_MASTERY_THRESHOLD,
+) -> ToleranceSensitivityResponse:
+    """Does the FairMatch verdict survive a change of the baseline tolerance? (deterministic)"""
+    g_df = df[df["goal_code"] == goal_code]
+    if g_df.empty:
+        raise ValueError(f"No diagnostic records found for goal '{goal_code}'.")
+
+    class_metrics = _build_class_metrics(g_df, threshold=threshold)
+    rows: list[ToleranceSensitivityRow] = []
+    for tol in SENSITIVITY_TOLERANCES:
+        pairs, winner, _ = _compute_pairs_and_winner(g_df, class_metrics, tol)
+        rows.append(
+            ToleranceSensitivityRow(
+                baseline_tol=tol,
+                pairs_count=len(pairs),
+                mean_diff_gain=round(float(np.mean([p.diff_gain for p in pairs])), 2) if pairs else None,
+                winner_edition=winner,
+                pair_ids=[p.pair_id for p in pairs],
+            )
+        )
+
+    verdicts = {r.winner_edition for r in rows if r.pairs_count > 0}
+    stable = next(iter(verdicts)) if len(verdicts) == 1 else None
+    with_pairs = [r for r in rows if r.pairs_count > 0]
+    if stable in ("Edition_1", "Edition_2"):
+        note_ru = (
+            f"Вывод устойчив: при всех допусках, где есть сопоставимые пары "
+            f"({with_pairs[0].baseline_tol:.0f}..{with_pairs[-1].baseline_tol:.0f} б.), лидирует {stable.replace('_', ' ')}."
+        )
+        note_kz = (
+            f"Қорытынды тұрақты: салыстырмалы жұптар табылатын барлық шектерде "
+            f"({with_pairs[0].baseline_tol:.0f}..{with_pairs[-1].baseline_tol:.0f} балл) {stable.replace('_', ' ')} көш бастайды."
+        )
+    elif not with_pairs:
+        note_ru = "Ни при одном допуске не найдено сопоставимых пар: вывод о изданиях сделать нельзя."
+        note_kz = "Бірде-бір шекте салыстырмалы жұп табылмады: басылымдар туралы қорытынды жасауға болмайды."
+    else:
+        note_ru = "Вывод зависит от допуска: считать его надёжным нельзя, нужны дополнительные классы."
+        note_kz = "Қорытынды шекке тәуелді: оны сенімді деп санауға болмайды, қосымша сыныптар қажет."
+
+    return ToleranceSensitivityResponse(
+        goal_code=goal_code,
+        default_tol=default_tol,
+        rows=rows,
+        stable_winner=stable,
+        note_ru=note_ru,
+        note_kz=note_kz,
     )

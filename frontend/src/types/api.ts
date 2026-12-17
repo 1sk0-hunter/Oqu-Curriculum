@@ -229,6 +229,8 @@ export interface RebalanceResponse {
   budget_invariant_ok: boolean;
   threshold: number;
   alpha_diminishing: number;
+  target_mastery_after_low?: number | null;
+  target_mastery_after_high?: number | null;
   target_goal: string;
   donor_goal: string;
   goals_plan: GoalRebalanceRow[];
@@ -297,4 +299,21 @@ export interface DatasetPreviewResponse {
   quality: DataQualityReport;
   total_matching_rows: number;
   rows: Array<Record<string, string | number>>;
+}
+
+export interface ToleranceSensitivityRow {
+  baseline_tol: number;
+  pairs_count: number;
+  mean_diff_gain: number | null;
+  winner_edition: string | null;
+  pair_ids: string[];
+}
+
+export interface ToleranceSensitivityResponse {
+  goal_code: string;
+  default_tol: number;
+  rows: ToleranceSensitivityRow[];
+  stable_winner: string | null;
+  note_ru: string;
+  note_kz: string;
 }

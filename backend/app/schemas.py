@@ -157,6 +157,23 @@ class LocoStressRow(BaseModel):
     note_kz: str
 
 
+class ToleranceSensitivityRow(BaseModel):
+    baseline_tol: float
+    pairs_count: int
+    mean_diff_gain: float | None = None
+    winner_edition: str | None = None
+    pair_ids: list[str] = Field(default_factory=list)
+
+
+class ToleranceSensitivityResponse(BaseModel):
+    goal_code: str
+    default_tol: float
+    rows: list[ToleranceSensitivityRow]
+    stable_winner: str | None = None
+    note_ru: str
+    note_kz: str
+
+
 class CompareEditionsResponse(BaseModel):
     goal_code: str
     goal_title_ru: str
@@ -230,6 +247,8 @@ class RebalanceResponse(BaseModel):
     budget_invariant_ok: bool
     threshold: float
     alpha_diminishing: float
+    target_mastery_after_low: float | None = None
+    target_mastery_after_high: float | None = None
     target_goal: str
     donor_goal: str
     goals_plan: list[GoalRebalanceRow]

@@ -192,3 +192,28 @@ def test_dataset_preview_upload_and_reset(reset_store_after_test: TestClient) ->
     rst = client.post("/api/v1/dataset/reset")
     assert rst.status_code == 200
     assert client.get("/api/v1/health").json()["dataset_source"] == "synthetic_modo_5grade.csv"
+
+
+def test_tolerance_sensitivity_verdict_is_stable(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    r = client.get("/api/v1/compare-editions/sensitivity?goal_code=5.1.2.16")
+    assert r.status_code == 200
+    data = r.json()
+    by_tol = {row["baseline_tol"]: row for row in data["rows"]}
+    assert by_tol[5.0]["pair_ids"] == ["5Б_vs_5В"]
+    assert by_tol[2.0]["pairs_count"] == 1
+    assert by_tol[30.0]["pairs_count"] == 2
+    assert data["stable_winner"] == "Edition_2"
+    assert client.get("/api/v1/compare-editions/sensitivity?goal_code=nope").status_code == 400
+
+
+def test_rebalance_forecast_range_brackets_point_estimate(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    r = client.post(
+        "/api/v1/rebalance",
+        json={"donor_goal": "5.1.2.17", "target_goal": "5.1.2.16", "hours_delta": 1},
+    ).json()
+    target = next(g for g in r["goals_plan"] if g["goal_code"] == "5.1.2.16")
+    assert r["target_mastery_after_low"] <= target["mastery_after"] <= r["target_mastery_after_high"]
+    assert r["target_mastery_after_low"] < r["target_mastery_after_high"]
+    assert r["total_hours_before"] == r["total_hours_after"] == 10

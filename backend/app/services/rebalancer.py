@@ -5,7 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from app.config import DEFAULT_MASTERY_THRESHOLD, REBALANCE_DIMINISHING_ALPHA
+from app.config import (
+    DEFAULT_MASTERY_THRESHOLD,
+    REBALANCE_ALPHA_HIGH,
+    REBALANCE_ALPHA_LOW,
+    REBALANCE_DIMINISHING_ALPHA,
+)
 from app.schemas import BorderlineStudent, ClassProjectionRow, GoalRebalanceRow, RebalanceResponse
 from app.services.stats_engine import classify_mastery_status
 
@@ -18,6 +23,8 @@ def compute_rebalance(
     hours_delta: int = 1,
     custom_allocations: dict[str, int] | None = None,
     threshold: float = DEFAULT_MASTERY_THRESHOLD,
+    alpha: float = REBALANCE_DIMINISHING_ALPHA,
+    _with_range: bool = True,
 ) -> RebalanceResponse:
     goals_meta = {g["code"]: g for g in meta.get("goals", [])}
     ordered_codes = [g["code"] for g in meta.get("goals", []) if g["code"] in set(df["goal_code"].unique())]
@@ -99,7 +106,7 @@ def compute_rebalance(
                 post_hat = post.copy()
             else:
                 post_hat = np.clip(
-                    post + delta_h * REBALANCE_DIMINISHING_ALPHA * eff * (1.0 - post / 115.0),
+                    post + delta_h * alpha * eff * (1.0 - post / 115.0),
                     0.0,
                     100.0,
                 )
@@ -169,12 +176,29 @@ def compute_rebalance(
 
     borderline_students.sort(key=lambda s: (s.class_name, s.student_id))
 
+    # Scenario range: the point forecast depends on the assumed marginal return of one hour (alpha),
+    # which is unknown. Report the target-goal outcome for pessimistic / optimistic alpha as well.
+    range_low: float | None = None
+    range_high: float | None = None
+    if _with_range:
+        target_row = next(r for r in goals_plan if r.goal_code == effective_target)
+        range_low, range_high = target_row.mastery_after, target_row.mastery_after
+        for a in (REBALANCE_ALPHA_LOW, REBALANCE_ALPHA_HIGH):
+            alt = compute_rebalance(
+                df, meta, donor_goal, target_goal, hours_delta, custom_allocations, threshold,
+                alpha=a, _with_range=False,
+            )
+            m = next(r for r in alt.goals_plan if r.goal_code == effective_target).mastery_after
+            range_low, range_high = min(range_low, m), max(range_high, m)
+
     return RebalanceResponse(
         total_hours_before=total_before,
         total_hours_after=total_after,
         budget_invariant_ok=(total_before == total_after),
         threshold=threshold,
-        alpha_diminishing=REBALANCE_DIMINISHING_ALPHA,
+        alpha_diminishing=alpha,
+        target_mastery_after_low=range_low,
+        target_mastery_after_high=range_high,
         target_goal=effective_target,
         donor_goal=effective_donor,
         goals_plan=goals_plan,
@@ -183,10 +207,10 @@ def compute_rebalance(
         deep_gap_count=deep_gap_count,
         disclaimer_ru=(
             f"Ориентировочный сценарный прогноз на основе фактического КПД часа по классам "
-            f"с коэффициентом убывающей отдачи α={REBALANCE_DIMINISHING_ALPHA}, а не безусловная гарантия."
+            f"с коэффициентом убывающей отдачи α={alpha}, а не безусловная гарантия."
         ),
         disclaimer_kz=(
             f"Сыныптар бойынша нақты сағат тиімділігі (ПӘК) негізіндегі "
-            f"α={REBALANCE_DIMINISHING_ALPHA} кему коэффициентімен есептелген бағдарлы болжам."
+            f"α={alpha} кему коэффициентімен есептелген бағдарлы болжам."
         ),
     )

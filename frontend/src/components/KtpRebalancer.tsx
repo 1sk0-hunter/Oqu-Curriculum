@@ -184,8 +184,8 @@ export function KtpRebalancer({
                 </span>
                 <p className="mt-0.5 text-sm text-slate-700">
                   {isKz
-                    ? `${targetRow.goal_code} бойынша болжамды меңгеру: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы ${rebalance.threshold}% шегінен асады).`
-                    : `Прогноз освоения ${targetRow.goal_code}: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} учеников перешагивают порог ${rebalance.threshold}%).`}
+                    ? `${targetRow.goal_code} бойынша болжамды меңгеру: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} оқушы ${rebalance.threshold}% шегінен асады).${rebalance.target_mastery_after_low != null && rebalance.target_mastery_after_high != null ? ` Болжам диапазоны: ${rebalance.target_mastery_after_low}–${rebalance.target_mastery_after_high}%.` : ""}`
+                    : `Прогноз освоения ${targetRow.goal_code}: ${targetRow.mastery_before}% → ${targetRow.mastery_after}% (+${targetRow.students_gained} учеников перешагивают порог ${rebalance.threshold}%).${rebalance.target_mastery_after_low != null && rebalance.target_mastery_after_high != null ? ` Диапазон сценариев: ${rebalance.target_mastery_after_low}–${rebalance.target_mastery_after_high}%.` : ""}`}
                 </p>
               </div>
             </div>

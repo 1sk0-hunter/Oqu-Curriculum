@@ -20,6 +20,7 @@ import {
   YAxis,
 } from "recharts";
 import type { CompareEditionsResponse, GoalSummary, LangCode, TrafficLight } from "../types/api";
+import { ToleranceSensitivity } from "./ToleranceSensitivity";
 import { formatEdition, formatEditionShort, formatHours, formatPValue } from "../utils/format";
 
 interface FairMatchArenaProps {
@@ -575,6 +576,7 @@ export function FairMatchArena({
           </div>
         </div>
       )}
+      <ToleranceSensitivity goalCode={selectedGoal} uiLang={uiLang} />
     </section>
   );
 }

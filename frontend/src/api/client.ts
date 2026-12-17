@@ -6,6 +6,7 @@ import type {
   MethodologistPackResponse,
   OverviewResponse,
   RebalanceResponse,
+  ToleranceSensitivityResponse,
   TaskItem,
   TaskMapResponse,
 } from "../types/api";
@@ -38,6 +39,15 @@ export function fetchCompareEditions(
 ): Promise<CompareEditionsResponse> {
   return requestJson<CompareEditionsResponse>(
     `/compare-editions?goal_code=${encodeURIComponent(goalCode)}&baseline_tol=${baselineTol}&threshold=${threshold}`
+  );
+}
+
+export function fetchToleranceSensitivity(
+  goalCode = "5.1.2.16",
+  threshold = 60
+): Promise<ToleranceSensitivityResponse> {
+  return requestJson<ToleranceSensitivityResponse>(
+    `/compare-editions/sensitivity?goal_code=${encodeURIComponent(goalCode)}&threshold=${threshold}`
   );
 }
 

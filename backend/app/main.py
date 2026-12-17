@@ -20,11 +20,16 @@ from app.schemas import (
     TaskItem,
     TaskMapRequest,
     TaskMapResponse,
+    ToleranceSensitivityResponse,
 )
 from app.services.ai_copilot import generate_methodologist_pack, map_task_to_tup
 from app.services.data_guard import DataValidationError, DatasetStore
 from app.services.rebalancer import compute_rebalance
-from app.services.stats_engine import compute_edition_comparison, compute_overview
+from app.services.stats_engine import (
+    compute_edition_comparison,
+    compute_overview,
+    compute_tolerance_sensitivity,
+)
 
 
 app = FastAPI(
@@ -83,6 +88,17 @@ def get_compare_editions(
             baseline_tol=baseline_tol,
             threshold=threshold,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/compare-editions/sensitivity", response_model=ToleranceSensitivityResponse)
+def get_tolerance_sensitivity(
+    goal_code: str = Query(default="5.1.2.16"),
+    threshold: float = Query(default=DEFAULT_MASTERY_THRESHOLD, ge=40.0, le=85.0),
+) -> ToleranceSensitivityResponse:
+    try:
+        return compute_tolerance_sensitivity(df=store.active_df, goal_code=goal_code, threshold=threshold)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

@@ -1,5 +1,6 @@
-import { BookOpenCheck, FileSpreadsheet, Layers, SlidersHorizontal } from "lucide-react";
+import { BookOpenCheck, FileSpreadsheet, Layers, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { LangCode } from "../types/api";
+import type { AppView } from "./MondayDecisionHub";
 
 interface HeaderBarProps {
   uiLang: LangCode;
@@ -10,8 +11,8 @@ interface HeaderBarProps {
   totalStudents: number;
   onOpenTasks: () => void;
   onOpenCsv: () => void;
-  activeStep: 1 | 2 | 3 | 4;
-  onJumpStep: (step: 1 | 2 | 3 | 4) => void;
+  activeView: AppView;
+  onNavigate: (view: AppView) => void;
 }
 
 export function HeaderBar({
@@ -23,16 +24,16 @@ export function HeaderBar({
   totalStudents,
   onOpenTasks,
   onOpenCsv,
-  activeStep,
-  onJumpStep,
+  activeView,
+  onNavigate,
 }: HeaderBarProps) {
   const isKz = uiLang === "kz";
 
-  const steps: Array<{ id: 1 | 2 | 3 | 4; label: string }> = [
-    { id: 1, label: isKz ? "1. Қайда олқылық бар" : "1. Где пробелы" },
-    { id: 2, label: isKz ? "2. Оқулықтар" : "2. Учебники" },
-    { id: 3, label: isKz ? "3. Сағат және сабақ" : "3. Часы и урок" },
-    { id: 4, label: isKz ? "4. Педкеңес жазбасы" : "4. Записка" },
+  const detailViews: Array<{ id: Exclude<AppView, "home">; label: string }> = [
+    { id: "gaps", label: isKz ? "Барлық тақырып" : "Все темы" },
+    { id: "textbooks", label: isKz ? "Оқулықтар" : "Учебники" },
+    { id: "plan", label: isKz ? "Сағат және сабақ" : "Часы и урок" },
+    { id: "memo", label: isKz ? "Педкеңес жазбасы" : "Записка" },
   ];
 
   return (
@@ -41,11 +42,22 @@ export function HeaderBar({
         {/* Row 1: Brand + Global Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 lg:flex-nowrap">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-sm">
+            <button
+              type="button"
+              onClick={() => onNavigate("home")}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white shadow-sm transition hover:bg-brand-800"
+              title={isKz ? "Басты бетке оралу" : "На главный экран"}
+            >
               <BookOpenCheck className="h-5 w-5" />
-            </div>
+            </button>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 className="text-lg font-extrabold tracking-tight text-ink">OquPulse</h1>
+              <button
+                type="button"
+                onClick={() => onNavigate("home")}
+                className="text-lg font-extrabold tracking-tight text-ink hover:text-brand-800"
+              >
+                OquPulse
+              </button>
               <span className="whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200">
                 {isKz ? "5-сынып • Жай бөлшектер" : "5 класс • Обыкновенные дроби"}
               </span>
@@ -141,21 +153,36 @@ export function HeaderBar({
           </div>
         </div>
 
-        {/* Row 2: Compact Stepper */}
+        {/* Row 2: Home Decision Hub + Secondary Drill-downs */}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
           <nav className="flex flex-wrap items-center gap-1.5">
-            {steps.map((s) => (
+            <button
+              type="button"
+              onClick={() => onNavigate("home")}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-bold transition ${
+                activeView === "home"
+                  ? "bg-brand-700 text-white shadow-sm"
+                  : "bg-brand-50 text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {isKz ? "Дүйсенбіге шешім" : "Решение на понедельник"}
+            </button>
+
+            <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:inline-block" aria-hidden="true" />
+
+            {detailViews.map((v) => (
               <button
-                key={s.id}
+                key={v.id}
                 type="button"
-                onClick={() => onJumpStep(s.id)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  activeStep === s.id
-                    ? "bg-brand-700 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                onClick={() => onNavigate(v.id)}
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  activeView === v.id
+                    ? "bg-slate-800 text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-ink"
                 }`}
               >
-                {s.label}
+                {v.label}
               </button>
             ))}
           </nav>
@@ -164,11 +191,11 @@ export function HeaderBar({
             <span className="whitespace-nowrap">
               {datasetSource === "synthetic_modo_5grade.csv"
                 ? isKz
-                  ? "Әдіскер мен мұғалімге арналған прототип (демо-деректер)"
-                  : "Прототип для методиста и учителя (демо-набор)"
+                  ? "Модельдік деректер (демо-сценарий)"
+                  : "Модельные данные (демо-сценарий)"
                 : isKz
-                ? "Жүктелген мектеп деректерін талдау"
-                : "Анализ загруженных данных школы"}
+                ? "Жүктелген мектеп деректері"
+                : "Загруженные данные школы"}
             </span>
           </div>
         </div>

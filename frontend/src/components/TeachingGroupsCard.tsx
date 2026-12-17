@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, UserCheck, Users } from "lucide-react";
 import type { LangCode, TeachingGroupsResponse } from "../types/api";
 import { formatShortGoalName } from "../utils/format";
+import { displayStudentLabel, type LocalNameMap } from "../utils/localNames";
 
 interface TeachingGroupsCardProps {
   data: TeachingGroupsResponse;
   uiLang: LangCode;
   selectedClass: string;
   onSelectClass: (cls: string) => void;
+  localNames?: LocalNameMap;
+  onOpenLocalNames?: () => void;
 }
 
 export function TeachingGroupsCard({
@@ -15,6 +18,8 @@ export function TeachingGroupsCard({
   uiLang,
   selectedClass,
   onSelectClass,
+  localNames = {},
+  onOpenLocalNames,
 }: TeachingGroupsCardProps) {
   const isKz = uiLang === "kz";
   const [openGroup, setOpenGroup] = useState<string | null>("borderline");
@@ -172,20 +177,46 @@ export function TeachingGroupsCard({
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-brand-700" />
-                      {isKz ? "Оқушылар тізімі (ID)" : "Список учеников (ID)"}
+                      {Object.keys(localNames).length > 0
+                        ? isKz
+                          ? "Оқушылар тізімі (локалды есімдер)"
+                          : "Список учеников (локальные имена)"
+                        : isKz
+                        ? "Оқушылар тізімі (ID)"
+                        : "Список учеников (ID)"}
                     </span>
                     {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </button>
                   {isOpen && (
-                    <div className="mt-2 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pt-1">
-                      {grp.students.map((s) => (
-                        <span
-                          key={s.student_id}
-                          className="num-tabular rounded-md bg-white px-2 py-0.5 text-xs font-medium text-ink ring-1 ring-slate-200"
+                    <div className="mt-2 space-y-2 pt-1">
+                      {onOpenLocalNames && (
+                        <button
+                          type="button"
+                          onClick={onOpenLocalNames}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline"
                         >
-                          <b>{s.student_id}</b> ({s.class_name}) · {s.post_score}
-                        </span>
-                      ))}
+                          <UserCheck className="h-3 w-3" />
+                          {Object.keys(localNames).length > 0
+                            ? isKz
+                              ? "Аты-жөнін өзгерту (тек браузерде)"
+                              : "Изменить фамилии (только в браузере)"
+                            : isKz
+                            ? "Аты-жөнін локалды қосу"
+                            : "Подставить фамилии локально"}
+                        </button>
+                      )}
+                      <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
+                        {grp.students.map((s) => (
+                          <span
+                            key={s.student_id}
+                            className="num-tabular rounded-md bg-white px-2 py-0.5 text-xs font-medium text-ink ring-1 ring-slate-200"
+                            title={s.student_id}
+                          >
+                            <b>{displayStudentLabel(s.student_id, localNames)}</b> ({s.class_name}) ·{" "}
+                            {s.post_score}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

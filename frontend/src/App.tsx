@@ -13,9 +13,16 @@ import { FairMatchArena } from "./components/FairMatchArena";
 import { GoalRadarGrid } from "./components/GoalRadarGrid";
 import { HeaderBar } from "./components/HeaderBar";
 import { KtpRebalancer } from "./components/KtpRebalancer";
+import { LocalNamesModal } from "./components/LocalNamesModal";
 import { MethodologistMemo } from "./components/MethodologistMemo";
+import { MondayDecisionHub, type AppView } from "./components/MondayDecisionHub";
 import { TaskMapperDrawer } from "./components/TaskMapperDrawer";
 import { TeachingGroupsCard } from "./components/TeachingGroupsCard";
+import {
+  loadLocalNames,
+  saveLocalNames,
+  type LocalNameMap,
+} from "./utils/localNames";
 import type {
   CompareEditionsResponse,
   LangCode,
@@ -35,7 +42,7 @@ export function App() {
   const [editionPair, setEditionPair] = useState<[string, string] | null>(null);
   const [customAllocations, setCustomAllocations] = useState<Record<string, number> | null>(null);
   const [teachingClassFilter, setTeachingClassFilter] = useState<string>("");
-  const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
+  const [activeView, setActiveView] = useState<AppView>("home");
   const [datasetVersion, setDatasetVersion] = useState<number>(0);
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -48,6 +55,8 @@ export function App() {
 
   const [tasksOpen, setTasksOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [localNamesOpen, setLocalNamesOpen] = useState(false);
+  const [localNames, setLocalNames] = useState<LocalNameMap>(() => loadLocalNames());
   const [rebalanceLoading, setRebalanceLoading] = useState(false);
   const [memoLoading, setMemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,17 +117,17 @@ export function App() {
     loadMainData();
   }, [loadMainData]);
 
-  function handleJumpStep(step: 1 | 2 | 3 | 4) {
-    setActiveStep(step);
+  function handleNavigate(view: AppView) {
+    setActiveView(view);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (step === 4 && !memoPack && !memoLoading) {
+    if (view === "memo" && !memoPack && !memoLoading) {
       void handleGenerateMemo(memoLang);
     }
   }
 
   function handleJumpToCompare(code: string) {
     setSelectedGoal(code);
-    handleJumpStep(2);
+    handleNavigate("textbooks");
   }
 
   async function handleAutoOptimize() {
@@ -239,11 +248,11 @@ export function App() {
         totalStudents={overview?.total_students ?? 92}
         onOpenTasks={() => setTasksOpen(true)}
         onOpenCsv={() => setCsvOpen(true)}
-        activeStep={activeStep}
-        onJumpStep={handleJumpStep}
+        activeView={activeView}
+        onNavigate={handleNavigate}
       />
 
-      <main className="mx-auto mt-6 max-w-6xl space-y-8 px-4 sm:px-6">
+      <main className="mx-auto mt-6 max-w-6xl space-y-6 px-4 sm:px-6">
         {error && (
           <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
             <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
@@ -256,7 +265,37 @@ export function App() {
           </div>
         )}
 
-        {activeStep === 1 && overview && (
+        {activeView !== "home" && (
+          <div className="no-print">
+            <button
+              type="button"
+              onClick={() => handleNavigate("home")}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-brand-700" />
+              {uiLang === "kz"
+                ? "Дүйсенбіге арналған шешімге оралу"
+                : "К решению на понедельник"}
+            </button>
+          </div>
+        )}
+
+        {activeView === "home" && overview && (
+          <MondayDecisionHub
+            overview={overview}
+            comparison={comparison}
+            rebalance={rebalance}
+            teachingGroups={teachingGroups}
+            uiLang={uiLang}
+            localNames={localNames}
+            onNavigate={handleNavigate}
+            onOpenCsv={() => setCsvOpen(true)}
+            onOpenLocalNames={() => setLocalNamesOpen(true)}
+            onSelectClassForLesson={(cls) => setTeachingClassFilter(cls)}
+          />
+        )}
+
+        {activeView === "gaps" && overview && (
           <GoalRadarGrid
             overview={overview}
             tasks={tasks}
@@ -268,7 +307,7 @@ export function App() {
           />
         )}
 
-        {activeStep === 2 && overview && comparison && (
+        {activeView === "textbooks" && overview && comparison && (
           <FairMatchArena
             comparison={comparison}
             goals={overview.goals}
@@ -279,7 +318,7 @@ export function App() {
           />
         )}
 
-        {activeStep === 3 && rebalance && (
+        {activeView === "plan" && rebalance && (
           <>
             <KtpRebalancer
               rebalance={rebalance}
@@ -297,12 +336,14 @@ export function App() {
                 uiLang={uiLang}
                 selectedClass={teachingClassFilter}
                 onSelectClass={setTeachingClassFilter}
+                localNames={localNames}
+                onOpenLocalNames={() => setLocalNamesOpen(true)}
               />
             )}
           </>
         )}
 
-        {activeStep === 4 && (
+        {activeView === "memo" && (
           <MethodologistMemo
             pack={memoPack}
             uiLang={uiLang}
@@ -313,35 +354,40 @@ export function App() {
           />
         )}
 
-        {/* Step Navigation Bar */}
-        <div className="no-print flex items-center justify-between pt-2">
-          <div>
-            {activeStep > 1 && (
+        {/* Secondary View Bottom Navigation */}
+        {activeView !== "home" && (
+          <div className="no-print flex items-center justify-between pt-2">
+            <button
+              type="button"
+              onClick={() => handleNavigate("home")}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {uiLang === "kz" ? "Басты бетке" : "К решению на понедельник"}
+            </button>
+
+            {activeView !== "memo" && (
               <button
                 type="button"
-                onClick={() => handleJumpStep((activeStep - 1) as 1 | 2 | 3 | 4)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                {uiLang === "kz" ? "Артқа" : "Назад"}
-              </button>
-            )}
-          </div>
-          <div>
-            {activeStep < 4 && (
-              <button
-                type="button"
-                onClick={() => handleJumpStep((activeStep + 1) as 1 | 2 | 3 | 4)}
+                onClick={() =>
+                  handleNavigate(
+                    activeView === "gaps"
+                      ? "textbooks"
+                      : activeView === "textbooks"
+                      ? "plan"
+                      : "memo"
+                  )
+                }
                 className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800"
               >
-                {activeStep === 1
+                {activeView === "gaps"
                   ? uiLang === "kz"
                     ? "Келесі: Оқулықтарды салыстыру"
                     : "Далее: Сравнить учебники"
-                  : activeStep === 2
+                  : activeView === "textbooks"
                   ? uiLang === "kz"
-                    ? "Келесі: Сағаттарды ауыстыру"
-                    : "Далее: Перенести часы КТП"
+                    ? "Келесі: Сағаттар мен сабақ"
+                    : "Далее: Часы КТП и урок"
                   : uiLang === "kz"
                   ? "Келесі: Педкеңес жазбасы"
                   : "Далее: Записка для педсовета"}
@@ -349,7 +395,7 @@ export function App() {
               </button>
             )}
           </div>
-        </div>
+        )}
       </main>
 
       <footer className="no-print mx-auto mt-10 max-w-6xl border-t border-slate-200 px-4 pt-5 text-xs text-slate-500 sm:px-6">
@@ -395,6 +441,22 @@ export function App() {
           setCustomAllocations(null);
           setTeachingClassFilter("");
           setDatasetVersion((v) => v + 1);
+        }}
+      />
+
+      <LocalNamesModal
+        open={localNamesOpen}
+        onClose={() => setLocalNamesOpen(false)}
+        uiLang={uiLang}
+        localNames={localNames}
+        knownStudentIds={
+          teachingGroups
+            ? teachingGroups.groups.flatMap((g) => g.students.map((s) => s.student_id))
+            : []
+        }
+        onSave={(map) => {
+          setLocalNames(map);
+          saveLocalNames(map);
         }}
       />
     </div>

@@ -4,6 +4,7 @@ import {
   fetchDatasetPreview,
   getDatasetDownloadUrl,
   getDatasetDownloadXlsxUrl,
+  getDatasetTemplateXlsxUrl,
   resetDatasetCsv,
   updateDatasetRow,
   uploadDatasetCsv,
@@ -245,13 +246,85 @@ export function CsvInspectorModal({
         </div>
 
         {showSchemaHelp && (
-          <div className="border-b border-slate-100 bg-slate-50 px-6 py-2.5 text-xs text-slate-600">
-            {isKz
-              ? "Excel (.xlsx) немесе CSV файлындағы бағандар (үлгіні жоғарыдағы «Excel (.xlsx)» батырмасымен жүктеп алыңыз): "
-              : "Обязательные колонки в файле Excel (.xlsx) или CSV (проще всего нажать «Скачать Excel (.xlsx)» выше и заполнить по образцу): "}
-            <span className="code-chip text-slate-800">
-              student_id, class_name, language, goal_code, textbook_edition, actual_hours, review_hours_plan, pre_score, post_score
-            </span>
+          <div className="border-b border-slate-200 bg-slate-50 px-6 py-3.5 text-xs text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-ink">
+                {isKz
+                  ? "Excel кестесінің үлгісі (түсінікті қазақша/орысша бағандармен жүктеуге болады):"
+                  : "Образец таблицы Excel (можно заполнять с понятными русскими или казахскими заголовками):"}
+              </div>
+              <a
+                href={getDatasetTemplateXlsxUrl(uiLang)}
+                download
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                {isKz
+                  ? "Бос үлгі + нұсқаулық (.xlsx)"
+                  : "Скачать шаблон-образец с инструкцией (.xlsx)"}
+              </a>
+            </div>
+
+            <div className="mt-2.5 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+              <table className="w-full border-collapse text-left text-[11px]">
+                <thead className="bg-brand-50/80 text-brand-900">
+                  <tr>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Оқушы (ID)" : "Ученик (ID)"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Сынып" : "Класс"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Оқыту тілі" : "Язык обучения"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Тақырып коды" : "Код темы"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Оқулық" : "Учебник"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Өткізілген сағат" : "Уроков проведено"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Қайталау сағаты" : "Часов на повторение"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Кіріс балл" : "Входной балл"}
+                    </th>
+                    <th className="whitespace-nowrap border-b border-slate-200 px-2.5 py-1.5 font-bold">
+                      {isKz ? "Қорытынды балл" : "Итоговый балл"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="num-tabular divide-y divide-slate-100 text-slate-700">
+                  <tr>
+                    <td className="whitespace-nowrap px-2.5 py-1.5 font-semibold text-ink">
+                      {isKz ? "Оқ-01" : "Уч-01"}
+                    </td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5">5Б</td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5">
+                      {isKz ? "Орыс" : "Русский"}
+                    </td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5 font-mono">5.1.2.16</td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5">
+                      {isKz ? "1-басылым" : "Издание 1"}
+                    </td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5">4</td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5">1</td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5">48</td>
+                    <td className="whitespace-nowrap px-2.5 py-1.5 font-bold text-ink">62</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-2 text-[11px] text-slate-500">
+              {isKz
+                ? "Қарапайым ереже: аты-жөнінсіз шартты нөмір (Оқ-01), балдар 0-ден 100-ге дейін, сағаттар бүтін санмен. Жоғарыдағы батырмамен дайын бос үлгіні жүктеп алып, өз сыныбыңызды толтыра салсаңыз жеткілікті."
+                : "Простое правило: номер ученика без ФИО (Уч-01), баллы от 0 до 100, часы — целые числа. Проще всего скачать готовый шаблон по зелёной кнопке справа: там уже есть понятные колонки, пример и лист «Инструкция»."}
+            </div>
           </div>
         )}
 

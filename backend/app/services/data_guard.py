@@ -29,6 +29,196 @@ REQUIRED_COLUMNS = [
     "post_score",
 ]
 
+COLUMN_ALIASES: dict[str, str] = {
+    # student_id
+    "student_id": "student_id",
+    "ученик (id)": "student_id",
+    "ученик": "student_id",
+    "код ученика": "student_id",
+    "номер ученика": "student_id",
+    "оқушы (id)": "student_id",
+    "оқушы": "student_id",
+    "оқушы коды": "student_id",
+    # class_name
+    "class_name": "class_name",
+    "класс": "class_name",
+    "сынып": "class_name",
+    # language
+    "language": "language",
+    "язык": "language",
+    "язык обучения": "language",
+    "тіл": "language",
+    "оқыту тілі": "language",
+    # goal_code
+    "goal_code": "goal_code",
+    "код темы": "goal_code",
+    "тема": "goal_code",
+    "код цели": "goal_code",
+    "тақырып коды": "goal_code",
+    "мақсат коды": "goal_code",
+    # textbook_edition
+    "textbook_edition": "textbook_edition",
+    "учебник": "textbook_edition",
+    "издание": "textbook_edition",
+    "оқулық": "textbook_edition",
+    "басылым": "textbook_edition",
+    # actual_hours
+    "actual_hours": "actual_hours",
+    "уроков проведено": "actual_hours",
+    "уроков": "actual_hours",
+    "проведено часов": "actual_hours",
+    "өткізілген сағат": "actual_hours",
+    "өтілген сабақ": "actual_hours",
+    # review_hours_plan
+    "review_hours_plan": "review_hours_plan",
+    "часов на повторение": "review_hours_plan",
+    "повторение (ч)": "review_hours_plan",
+    "қайталау сағаты": "review_hours_plan",
+    "қайталау (сағ)": "review_hours_plan",
+    # pre_score
+    "pre_score": "pre_score",
+    "входной балл": "pre_score",
+    "вход (0-100)": "pre_score",
+    "кіріс балл": "pre_score",
+    "кіріс (0-100)": "pre_score",
+    # post_score
+    "post_score": "post_score",
+    "итоговый балл": "post_score",
+    "итог (0-100)": "post_score",
+    "қорытынды балл": "post_score",
+    "қорытынды (0-100)": "post_score",
+}
+
+
+def _normalize_headers(df: pd.DataFrame) -> pd.DataFrame:
+    rename_map: dict[str, str] = {}
+    for col in df.columns:
+        key = str(col).strip().lower()
+        if key in COLUMN_ALIASES:
+            rename_map[col] = COLUMN_ALIASES[key]
+    if rename_map:
+        df = df.rename(columns=rename_map)
+    return df
+
+
+def _normalize_language(val: str) -> str:
+    low = val.strip().lower()
+    if low in ("ru", "рус", "рус.", "русский", "рус. яз.", "орыс", "орыс тілі"):
+        return "RU"
+    if low in ("kz", "каз", "каз.", "казахский", "каз. яз.", "қаз", "қазақ", "қазақ тілі", "қаз. тілі"):
+        return "KZ"
+    return val.strip()
+
+
+def build_teacher_template_xlsx(lang: str = "ru") -> bytes:
+    """Create a friendly, human-readable Excel (.xlsx) template with examples & instructions."""
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    is_kz = lang == "kz"
+    wb = openpyxl.Workbook()
+
+    # Sheet 1: Ready-to-fill journal
+    ws = wb.active
+    ws.title = "Журнал (толтыру)" if is_kz else "Журнал (заполнить)"
+
+    headers = (
+        [
+            "Оқушы (ID)",
+            "Сынып",
+            "Оқыту тілі",
+            "Тақырып коды",
+            "Оқулық",
+            "Өткізілген сағат",
+            "Қайталау сағаты",
+            "Кіріс балл",
+            "Қорытынды балл",
+        ]
+        if is_kz
+        else [
+            "Ученик (ID)",
+            "Класс",
+            "Язык обучения",
+            "Код темы",
+            "Учебник",
+            "Уроков проведено",
+            "Часов на повторение",
+            "Входной балл",
+            "Итоговый балл",
+        ]
+    )
+    ws.append(headers)
+
+    header_fill = PatternFill(start_color="0F766E", end_color="0F766E", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True, size=11)
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    sample_rows = [
+        ["Уч-01" if not is_kz else "Оқ-01", "5Б", "Русский" if not is_kz else "Орыс", "5.1.2.16", "Издание 1" if not is_kz else "1-басылым", 4, 1, 48, 56],
+        ["Уч-02" if not is_kz else "Оқ-02", "5Б", "Русский" if not is_kz else "Орыс", "5.1.2.16", "Издание 1" if not is_kz else "1-басылым", 4, 1, 52, 64],
+        ["Уч-01" if not is_kz else "Оқ-01", "5Б", "Русский" if not is_kz else "Орыс", "5.1.2.17", "Издание 1" if not is_kz else "1-басылым", 3, 3, 75, 92],
+        ["Уч-02" if not is_kz else "Оқ-02", "5Б", "Русский" if not is_kz else "Орыс", "5.1.2.17", "Издание 1" if not is_kz else "1-басылым", 3, 3, 80, 95],
+        ["Уч-03" if not is_kz else "Оқ-03", "5В", "Русский" if not is_kz else "Орыс", "5.1.2.16", "Издание 2" if not is_kz else "2-басылым", 4, 1, 47, 68],
+    ]
+    for r in sample_rows:
+        ws.append(r)
+
+    widths = [15, 10, 16, 15, 16, 18, 21, 15, 16]
+    for i, w in enumerate(widths, start=1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
+
+    # Sheet 2: Simple plain-language guide
+    ws2 = wb.create_sheet("Нұсқаулық" if is_kz else "Инструкция")
+    ws2.append(
+        ["Баған атауы", "Не жазу керек?", "Мысал"]
+        if is_kz
+        else ["Название колонки", "Что сюда писать?", "Пример"]
+    )
+    for col_idx in range(1, 4):
+        c = ws2.cell(row=1, column=col_idx)
+        c.fill = header_fill
+        c.font = header_font
+
+    guide_rows = (
+        [
+            ["Оқушы (ID)", "Оқушының аты-жөнінсіз шартты нөмірі (дербес дерексіз).", "Оқ-01, Оқ-02"],
+            ["Сынып", "Сыныптың атауы.", "5А, 5Б, 5Ә"],
+            ["Оқыту тілі", "«Қазақ» (немесе KZ) / «Орыс» (немесе RU).", "Қазақ / Орыс"],
+            ["Тақырып коды", "ҮОБ бойынша оқу мақсатының коды (5-сынып бөлшектер: 5.1.2.14 – 5.1.2.18).", "5.1.2.16"],
+            ["Оқулық", "Сынып оқитын оқулықтың атауы немесе басылымы.", "1-басылым / Атамұра"],
+            ["Өткізілген сағат", "Осы тақырыпқа сыныпта өтілген сабақ саны (бүтін сан).", "4"],
+            ["Қайталау сағаты", "КТЖ жоспары бойынша қайталауға бөлінген сағат (бүтін сан).", "1"],
+            ["Кіріс балл", "Тақырып басындағы диагностика нәтижесі (0-ден 100-ге дейін).", "48"],
+            ["Қорытынды балл", "БЖБ / бақылау нәтижесі (0-ден 100-ге дейін).", "64"],
+        ]
+        if is_kz
+        else [
+            ["Ученик (ID)", "Условный номер ученика без ФИО и ИИН (имена можно подключить потом локально).", "Уч-01, Уч-02"],
+            ["Класс", "Название класса.", "5А, 5Б, 5В"],
+            ["Язык обучения", "Пишите «Русский» (или RU) / «Казахский» (или KZ).", "Русский"],
+            ["Код темы", "Код цели из программы 5 класса (дроби: 5.1.2.14 – 5.1.2.18).", "5.1.2.16"],
+            ["Учебник", "Название или издание учебника, по которому учится класс.", "Издание 1 / Атамұра"],
+            ["Уроков проведено", "Сколько уроков фактически провели по теме в классе (целое число).", "4"],
+            ["Часов на повторение", "Сколько часов заложено на повторение этой темы в КТП (целое число).", "1"],
+            ["Входной балл", "Результат входной проверки до изучения темы (от 0 до 100).", "48"],
+            ["Итоговый балл", "Результат СОР или итоговой работы по теме (от 0 до 100).", "64"],
+        ]
+    )
+    for r in guide_rows:
+        ws2.append(r)
+
+    ws2.column_dimensions["A"].width = 22
+    ws2.column_dimensions["B"].width = 64
+    ws2.column_dimensions["C"].width = 24
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
 
 class DataValidationError(ValueError):
     """Raised when uploaded CSV fails schema or domain validation."""
@@ -50,7 +240,7 @@ def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -
             df = pd.read_excel(
                 io.BytesIO(content_bytes),
                 engine="openpyxl",
-                dtype={"goal_code": str, "student_id": str, "class_name": str},
+                dtype=str,
             )
         except Exception as exc:
             raise DataValidationError(f"Malformed Excel file ({filename}): {exc}") from exc
@@ -64,9 +254,11 @@ def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -
                 raise DataValidationError("Unable to decode CSV as UTF-8 or Windows-1251.") from exc
 
         try:
-            df = pd.read_csv(io.StringIO(text), dtype={"goal_code": str, "student_id": str, "class_name": str})
+            df = pd.read_csv(io.StringIO(text), dtype=str)
         except Exception as exc:
             raise DataValidationError(f"Malformed CSV ({filename}): {exc}") from exc
+
+    df = _normalize_headers(df)
 
     missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing:
@@ -84,6 +276,8 @@ def validate_and_parse_csv(content_bytes: bytes, filename: str = "upload.csv") -
         df[col] = df[col].astype(str).str.strip()
         if (df[col] == "").any():
             raise DataValidationError(f"Empty string values found in column '{col}'.")
+
+    df["language"] = df["language"].map(_normalize_language)
 
     dup_count = int(df.duplicated(subset=["student_id", "goal_code"]).sum())
     if dup_count > 0:

@@ -664,3 +664,27 @@ def test_methodologist_pack_docx_export(reset_store_after_test: TestClient) -> N
     # .docx is a ZIP archive starting with PK\x03\x04
     assert docx_resp.content[:4] == b"PK\x03\x04"
     assert len(docx_resp.content) > 5000
+
+
+def test_teacher_template_xlsx_roundtrip_ru_and_kz(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    for lang in ("ru", "kz"):
+        tpl = client.get(f"/api/v1/dataset/template-xlsx?lang={lang}")
+        assert tpl.status_code == 200
+        assert "spreadsheetml.sheet" in tpl.headers["content-type"]
+        # Re-upload the human-readable Russian/Kazakh template directly — must validate cleanly!
+        up = client.post(
+            "/api/v1/dataset/upload",
+            files={
+                "file": (
+                    f"shablon_{lang}.xlsx",
+                    tpl.content,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            },
+        )
+        assert up.status_code == 200, up.text
+        report = up.json()
+        assert report["valid"] is True
+        assert report["rows"] == 5
+        assert report["students"] == 3

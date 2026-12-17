@@ -34,7 +34,11 @@ from app.schemas import (
 )
 from app.docx_export import build_memo_docx
 from app.services.ai_copilot import generate_methodologist_pack, map_task_to_tup
-from app.services.data_guard import DataValidationError, DatasetStore
+from app.services.data_guard import (
+    DataValidationError,
+    DatasetStore,
+    build_teacher_template_xlsx,
+)
 from app.services.rebalancer import compute_rebalance
 from app.services.stats_engine import compute_edition_comparison, compute_overview
 
@@ -221,6 +225,18 @@ def download_dataset_xlsx() -> Response:
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{base_name}.xlsx"'},
+    )
+
+
+@app.get("/api/v1/dataset/template-xlsx")
+def download_teacher_template_xlsx(lang: str = Query(default="ru")) -> Response:
+    safe_lang = "kz" if lang == "kz" else "ru"
+    xlsx_bytes = build_teacher_template_xlsx(safe_lang)
+    filename = f"oqupulse_shablon_{safe_lang}.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

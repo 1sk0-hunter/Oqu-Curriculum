@@ -170,6 +170,10 @@ export function getDatasetDownloadXlsxUrl(): string {
   return `${BASE}/dataset/download-xlsx`;
 }
 
+export function getDatasetTemplateXlsxUrl(lang: LangCode): string {
+  return `${BASE}/dataset/template-xlsx?lang=${lang}`;
+}
+
 export function updateDatasetRow(params: {
   student_id: string;
   goal_code: string;

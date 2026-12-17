@@ -33,5 +33,5 @@ Set-Location frontend; npm install; Set-Location ..
 
 # 3. Автотесты и запуск демо (FastAPI :8000 + Vite :5173)
 .venv\Scripts\pytest.exe backend/tests -v
-.\start-demo.ps1
+.\start-demo.bat   # или двойной клик по start-demo.bat (альтернатива: .\start-demo.ps1)
 ```

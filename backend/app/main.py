@@ -74,6 +74,8 @@ def get_compare_editions(
     goal_code: str = Query(default="5.1.2.16"),
     baseline_tol: float = Query(default=DEFAULT_BASELINE_TOLERANCE, ge=1.0, le=20.0),
     threshold: float = Query(default=DEFAULT_MASTERY_THRESHOLD, ge=40.0, le=85.0),
+    edition_a: Optional[str] = Query(default=None),
+    edition_b: Optional[str] = Query(default=None),
 ) -> CompareEditionsResponse:
     try:
         return compute_edition_comparison(
@@ -82,6 +84,8 @@ def get_compare_editions(
             goal_code=goal_code,
             baseline_tol=baseline_tol,
             threshold=threshold,
+            edition_a=edition_a,
+            edition_b=edition_b,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

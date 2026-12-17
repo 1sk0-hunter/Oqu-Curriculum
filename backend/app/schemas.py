@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 
 StatusColor = Literal["critical", "warning", "strong"]
@@ -175,6 +175,11 @@ class CompareEditionsResponse(BaseModel):
     post_score_reversal_detected: bool
     simpson_reversal_detected: bool
     independent_classes_count: int
+    available_editions: list[str] = Field(default_factory=list)
+    selected_editions: list[str] = Field(default_factory=list)
+    matching_method: str = "hungarian_1to1"
+    analysis_unit_ru: str = ""
+    analysis_unit_kz: str = ""
     editions_warning_ru: Optional[str] = None
     editions_warning_kz: Optional[str] = None
     isolated_classes: list[IsolatedClass]
@@ -186,8 +191,8 @@ class CompareEditionsResponse(BaseModel):
 class RebalanceRequest(BaseModel):
     donor_goal: Optional[str] = "5.1.2.17"
     target_goal: Optional[str] = "5.1.2.16"
-    hours_delta: int = Field(default=1, ge=0, le=5)
-    custom_allocations: Optional[dict[str, int]] = None
+    hours_delta: StrictInt = Field(default=1, ge=0, le=5)
+    custom_allocations: Optional[dict[str, StrictInt]] = None
     threshold: float = Field(default=60.0, ge=40.0, le=85.0)
 
 

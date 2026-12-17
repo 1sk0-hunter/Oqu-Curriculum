@@ -28,6 +28,7 @@ export function App() {
   const [memoLang, setMemoLang] = useState<LangCode>("ru");
   const [threshold, setThreshold] = useState<number>(60);
   const [selectedGoal, setSelectedGoal] = useState<string>("5.1.2.16");
+  const [editionPair, setEditionPair] = useState<[string, string] | null>(null);
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
   const [datasetVersion, setDatasetVersion] = useState<number>(0);
 
@@ -53,7 +54,13 @@ export function App() {
       setError(null);
       const [ov, cmp, reb] = await Promise.all([
         fetchOverview(threshold),
-        fetchCompareEditions(selectedGoal, 5.0, threshold),
+        fetchCompareEditions(
+          selectedGoal,
+          5.0,
+          threshold,
+          editionPair?.[0],
+          editionPair?.[1]
+        ),
         postRebalance({
           donor_goal: "5.1.2.17",
           target_goal: "5.1.2.16",
@@ -67,7 +74,7 @@ export function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка загрузки данных с сервера FastAPI");
     }
-  }, [threshold, selectedGoal, isOptimized, datasetVersion]);
+  }, [threshold, selectedGoal, editionPair, isOptimized, datasetVersion]);
 
   useEffect(() => {
     loadMainData();
@@ -230,6 +237,7 @@ export function App() {
             goals={overview.goals}
             selectedGoal={selectedGoal}
             onSelectGoal={setSelectedGoal}
+            onSelectEditions={(edA, edB) => setEditionPair([edA, edB])}
             uiLang={uiLang}
           />
         )}
@@ -295,6 +303,7 @@ export function App() {
         uiLang={uiLang}
         onDatasetChanged={() => {
           setMemoPack(null);
+          setEditionPair(null);
           setDatasetVersion((v) => v + 1);
         }}
       />

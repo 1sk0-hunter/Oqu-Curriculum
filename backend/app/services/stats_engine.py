@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy import stats
+from scipy.optimize import linear_sum_assignment
 
 from app.config import (
     BOOTSTRAP_ITERATIONS,
@@ -241,48 +242,61 @@ def _compute_pairs_and_winner(
     g_df: pd.DataFrame,
     class_metrics: list[ClassComparisonMetric],
     baseline_tol: float,
-) -> tuple[list[FairMatchPair], str | None, str | None, set[str], list[str]]:
+    edition_a: str | None = None,
+    edition_b: str | None = None,
+    strict_editions: bool = True,
+) -> tuple[list[FairMatchPair], str | None, str | None, set[str], list[str], list[str]]:
     editions = sorted({m.textbook_edition for m in class_metrics})
     if len(editions) < 2:
-        return [], None, None, set(), []
+        return [], None, None, set(), [], editions
 
-    ed_a, ed_b = editions[0], editions[1]
-    extra_editions = editions[2:]
-    ed1_classes = [m for m in class_metrics if m.textbook_edition == ed_a]
-    ed2_classes = [m for m in class_metrics if m.textbook_edition == ed_b]
-
-    # Greedy 1-to-1 matching sorted by smallest baseline difference, then equal hours
-    candidates: list[tuple[float, int, str, str, ClassComparisonMetric, ClassComparisonMetric]] = []
-    for c1 in ed1_classes:
-        for c2 in ed2_classes:
-            if c1.language != c2.language:
-                continue
-            baseline_diff = abs(c1.mean_pre - c2.mean_pre)
-            if baseline_diff <= baseline_tol:
-                candidates.append(
-                    (
-                        baseline_diff,
-                        abs(c1.actual_hours - c2.actual_hours),
-                        c1.class_name,
-                        c2.class_name,
-                        c1,
-                        c2,
-                    )
+    if edition_a and edition_b and edition_a != edition_b:
+        if edition_a not in editions or edition_b not in editions:
+            if strict_editions:
+                raise ValueError(
+                    f"Selected editions ({edition_a}, {edition_b}) must exist in dataset editions: {', '.join(editions)}."
                 )
+            return [], None, None, set(), [], [edition_a, edition_b]
+        ed_a, ed_b = edition_a, edition_b
+    else:
+        ed_a, ed_b = editions[0], editions[1]
 
-    candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+    selected_editions = [ed_a, ed_b]
+    extra_editions = [e for e in editions if e not in (ed_a, ed_b)]
+    ed1_all = [m for m in class_metrics if m.textbook_edition == ed_a]
+    ed2_all = [m for m in class_metrics if m.textbook_edition == ed_b]
+
+    # Optimal 1-to-1 matching via Hungarian Algorithm (scipy.optimize.linear_sum_assignment)
+    # performed independently within each language stratum to minimize total baseline_diff.
+    selected_class_pairs: list[tuple[ClassComparisonMetric, ClassComparisonMetric, float]] = []
+    languages = sorted({m.language for m in class_metrics})
+    infeasible = 1e6
+
+    for lang_val in languages:
+        ed1_lang = sorted([m for m in ed1_all if m.language == lang_val], key=lambda x: x.class_name)
+        ed2_lang = sorted([m for m in ed2_all if m.language == lang_val], key=lambda x: x.class_name)
+        if not ed1_lang or not ed2_lang:
+            continue
+
+        cost = np.full((len(ed1_lang), len(ed2_lang)), infeasible, dtype=float)
+        for i, c1 in enumerate(ed1_lang):
+            for j, c2 in enumerate(ed2_lang):
+                b_diff = abs(c1.mean_pre - c2.mean_pre)
+                if b_diff <= baseline_tol:
+                    # Prefer smaller baseline_diff, tie-break by equal actual_hours
+                    cost[i, j] = b_diff + 0.01 * abs(c1.actual_hours - c2.actual_hours)
+
+        row_ind, col_ind = linear_sum_assignment(cost)
+        for r, c in zip(row_ind, col_ind):
+            if cost[r, c] < infeasible / 2:
+                c1 = ed1_lang[r]
+                c2 = ed2_lang[c]
+                selected_class_pairs.append((c1, c2, abs(c1.mean_pre - c2.mean_pre)))
 
     pairs: list[FairMatchPair] = []
     matched_names: set[str] = set()
-    used_ed1: set[str] = set()
-    used_ed2: set[str] = set()
 
-    for baseline_diff, _, _, _, c1, c2 in candidates:
-        if c1.class_name in used_ed1 or c2.class_name in used_ed2:
-            continue
-        used_ed1.add(c1.class_name)
-        used_ed2.add(c2.class_name)
-
+    for c1, c2, baseline_diff in selected_class_pairs:
         g1 = (g_df[g_df["class_name"] == c1.class_name]["post_score"] - g_df[g_df["class_name"] == c1.class_name]["pre_score"]).to_numpy()
         g2 = (g_df[g_df["class_name"] == c2.class_name]["post_score"] - g_df[g_df["class_name"] == c2.class_name]["pre_score"]).to_numpy()
 
@@ -312,12 +326,12 @@ def _compute_pairs_and_winner(
         ed_a_ru, ed_b_ru = _display_edition(ed_a, "ru"), _display_edition(ed_b, "ru")
         ed_a_kz, ed_b_kz = _display_edition(ed_a, "kz"), _display_edition(ed_b, "kz")
         explanation_ru = (
-            f"Сопоставимая пара 1-к-1 ({c1.language}): {c1.class_name} ({ed_a_ru}, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
+            f"Оптимальная пара 1-к-1 ({c1.language}): {c1.class_name} ({ed_a_ru}, вход {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
             f"и {c2.class_name} ({ed_b_ru}, вход {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
             f"Разница прироста ({ed_b_ru} − {ed_a_ru}): {diff_gain:+.2f} б. [95% ДИ: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
         )
         explanation_kz = (
-            f"1-ге-1 салыстырмалы жұп ({c1.language}): {c1.class_name} ({ed_a_kz}, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
+            f"Оңтайлы 1-ге-1 жұп ({c1.language}): {c1.class_name} ({ed_a_kz}, кіріс {c1.mean_pre}, Δ={c1.mean_gain:+.1f}) "
             f"және {c2.class_name} ({ed_b_kz}, кіріс {c2.mean_pre}, Δ={c2.mean_gain:+.1f}). "
             f"Өсім айырмасы ({ed_b_kz} − {ed_a_kz}): {diff_gain:+.2f} балл [95% СА: {ci_low:+.2f} .. {ci_high:+.2f}], {p_str}."
         )
@@ -382,7 +396,7 @@ def _compute_pairs_and_winner(
         else:
             fair_post_winner = ed_b if ed2_post_avg > ed1_post_avg else ed_a
 
-    return pairs, overall_winner, fair_post_winner, matched_names, extra_editions
+    return pairs, overall_winner, fair_post_winner, matched_names, extra_editions, selected_editions
 
 
 def compute_edition_comparison(
@@ -391,6 +405,8 @@ def compute_edition_comparison(
     goal_code: str = "5.1.2.16",
     baseline_tol: float = DEFAULT_BASELINE_TOLERANCE,
     threshold: float = DEFAULT_MASTERY_THRESHOLD,
+    edition_a: str | None = None,
+    edition_b: str | None = None,
 ) -> CompareEditionsResponse:
     g_df = df[df["goal_code"] == goal_code]
     if g_df.empty:
@@ -454,25 +470,49 @@ def compute_edition_comparison(
         naive_warnings_ru.append("У классов различается количество фактически проведённых часов по теме.")
         naive_warnings_kz.append("Сыныптарда тақырып бойынша өткізілген нақты сағат саны әртүрлі.")
 
-    # 2. FairMatch pairs (strict 1-to-1 greedy matching)
-    pairs, fair_winner, fair_post_winner, matched_names, extra_editions = _compute_pairs_and_winner(
-        g_df, class_metrics, baseline_tol
+    # 2. FairMatch pairs (optimal 1-to-1 Hungarian matching)
+    available_editions = sorted(g_df["textbook_edition"].unique().tolist())
+    pairs, fair_winner, fair_post_winner, matched_names, extra_editions, selected_editions = _compute_pairs_and_winner(
+        g_df,
+        class_metrics,
+        baseline_tol,
+        edition_a=edition_a,
+        edition_b=edition_b,
     )
 
     editions_warning_ru: str | None = None
     editions_warning_kz: str | None = None
     if extra_editions:
-        sorted_eds = sorted(g_df["textbook_edition"].unique().tolist())
-        compared_str = f"{sorted_eds[0]} vs {sorted_eds[1]}"
+        compared_str = f"{selected_editions[0]} vs {selected_editions[1]}"
         skipped_str = ", ".join(extra_editions)
         editions_warning_ru = (
-            f"Обнаружено {len(sorted_eds)} издания(ий): парный FairMatch сравнивает первые два ({compared_str}); "
-            f"не включены в парное сравнение: {skipped_str}."
+            f"Обнаружено {len(available_editions)} издания(ий): парный FairMatch сравнивает выбранную пару ({compared_str}); "
+            f"не включены в текущее парное сравнение: {skipped_str} (можно выбрать любую пару)."
         )
         editions_warning_kz = (
-            f"{len(sorted_eds)} басылым табылды: жұптық FairMatch алғашқы екеуін ({compared_str}) салыстырады; "
-            f"жұптық салыстыруға кірмегендер: {skipped_str}."
+            f"{len(available_editions)} басылым табылды: жұптық FairMatch таңдалған жұпты ({compared_str}) салыстырады; "
+            f"ағымдағы салыстыруға кірмегендер: {skipped_str} (кез келген жұпты таңдауға болады)."
         )
+
+    if len(pairs) >= 2:
+        analysis_unit_ru = (
+            f"Кластерный уровень: {len(pairs)} независимых пар классов ({len(matched_names)} классов, алгоритм Венгерского 1-к-1)."
+        )
+        analysis_unit_kz = (
+            f"Кластерлік деңгей: {len(pairs)} тәуелсіз сынып жұбы ({len(matched_names)} сынып, 1-ге-1 Венгр алгоритмі)."
+        )
+    elif len(pairs) == 1:
+        analysis_unit_ru = (
+            "Внутриклассовый уровень (ученики внутри 1 пары классов): 95% ДИ отражает разброс учеников; "
+            "кластерный bootstrap требует ≥ 2 пар классов."
+        )
+        analysis_unit_kz = (
+            "Сыныпішілік деңгей (1 жұп ішіндегі оқушылар): 95% СА оқушылар арасындағы шашырауды көрсетеді; "
+            "кластерлік bootstrap үшін ≥ 2 сынып жұбы қажет."
+        )
+    else:
+        analysis_unit_ru = "Сопоставимая пара классов не найдена — статистический вывод невозможен."
+        analysis_unit_kz = "Салыстырмалы сынып жұбы табылмады — статистикалық қорытынды жасалмайды."
 
     # 3. Isolated classes with explicit methodological reasons
     isolated_classes: list[IsolatedClass] = []
@@ -606,12 +646,29 @@ def compute_edition_comparison(
             sub_naive = sub_gains.idxmax()
         else:
             sub_naive = "N/A"
-        sub_pairs, sub_fair_winner, _, _, _ = _compute_pairs_and_winner(sub_df, sub_metrics, baseline_tol)
-        if sub_pairs:
+        sub_pairs, sub_fair_winner, _, _, _, _ = _compute_pairs_and_winner(
+            sub_df,
+            sub_metrics,
+            baseline_tol,
+            edition_a=selected_editions[0] if len(selected_editions) == 2 else None,
+            edition_b=selected_editions[1] if len(selected_editions) == 2 else None,
+            strict_editions=False,
+        )
+        if len(sub_pairs) == 1:
             main_p = sub_pairs[0]
             diff_g = main_p.diff_gain
             c_low = main_p.diff_gain_ci_low
             c_high = main_p.diff_gain_ci_high
+        elif len(sub_pairs) >= 2:
+            # Aggregate across ALL remaining pairs (weighted by pair sample size) + pooled bootstrap CI
+            weights = np.array([p.edition_1_class.n + p.edition_2_class.n for p in sub_pairs], dtype=float)
+            diffs_arr = np.array([p.diff_gain for p in sub_pairs], dtype=float)
+            diff_g = round(float(np.average(diffs_arr, weights=weights)), 2)
+            ed1_names = {p.edition_1_class.class_name for p in sub_pairs}
+            ed2_names = {p.edition_2_class.class_name for p in sub_pairs}
+            g1_all = (sub_df[sub_df["class_name"].isin(ed1_names)]["post_score"] - sub_df[sub_df["class_name"].isin(ed1_names)]["pre_score"]).to_numpy()
+            g2_all = (sub_df[sub_df["class_name"].isin(ed2_names)]["post_score"] - sub_df[sub_df["class_name"].isin(ed2_names)]["pre_score"]).to_numpy()
+            c_low, c_high = _bootstrap_diff_ci(g2_all, g1_all)
         else:
             diff_g = None
             c_low = None
@@ -664,6 +721,11 @@ def compute_edition_comparison(
         post_score_reversal_detected=post_score_reversal,
         simpson_reversal_detected=simpson_reversal,
         independent_classes_count=len(matched_names),
+        available_editions=available_editions,
+        selected_editions=selected_editions,
+        matching_method="hungarian_1to1",
+        analysis_unit_ru=analysis_unit_ru,
+        analysis_unit_kz=analysis_unit_kz,
         editions_warning_ru=editions_warning_ru,
         editions_warning_kz=editions_warning_kz,
         isolated_classes=isolated_classes,

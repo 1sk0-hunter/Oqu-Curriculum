@@ -182,6 +182,11 @@ export interface CompareEditionsResponse {
   post_score_reversal_detected: boolean;
   simpson_reversal_detected: boolean;
   independent_classes_count: number;
+  available_editions: string[];
+  selected_editions: string[];
+  matching_method: string;
+  analysis_unit_ru: string;
+  analysis_unit_kz: string;
   editions_warning_ru: string | null;
   editions_warning_kz: string | null;
   isolated_classes: IsolatedClass[];

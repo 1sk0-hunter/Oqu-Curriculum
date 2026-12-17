@@ -27,6 +27,7 @@ interface FairMatchArenaProps {
   goals: GoalSummary[];
   selectedGoal: string;
   onSelectGoal: (code: string) => void;
+  onSelectEditions?: (editionA: string, editionB: string) => void;
   uiLang: LangCode;
 }
 
@@ -60,6 +61,7 @@ export function FairMatchArena({
   goals,
   selectedGoal,
   onSelectGoal,
+  onSelectEditions,
   uiLang,
 }: FairMatchArenaProps) {
   const [mode, setMode] = useState<"naive" | "fair">("fair");
@@ -270,10 +272,53 @@ export function FairMatchArena({
         </div>
       ) : (
         <div className="mt-5 space-y-5">
-          {(comparison.editions_warning_ru || comparison.editions_warning_kz) && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>{isKz ? comparison.editions_warning_kz : comparison.editions_warning_ru}</span>
+          {comparison.available_editions.length > 2 && onSelectEditions && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>{isKz ? comparison.editions_warning_kz : comparison.editions_warning_ru}</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <select
+                  value={comparison.selected_editions[0] ?? comparison.available_editions[0]}
+                  onChange={(e) => {
+                    const nextA = e.target.value;
+                    const curB = comparison.selected_editions[1] ?? comparison.available_editions[1];
+                    const nextB =
+                      nextA === curB
+                        ? comparison.available_editions.find((ed) => ed !== nextA) ?? curB
+                        : curB;
+                    onSelectEditions(nextA, nextB);
+                  }}
+                  className="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-ink"
+                >
+                  {comparison.available_editions.map((ed) => (
+                    <option key={ed} value={ed}>
+                      {formatEdition(ed, uiLang)}
+                    </option>
+                  ))}
+                </select>
+                <span>vs</span>
+                <select
+                  value={comparison.selected_editions[1] ?? comparison.available_editions[1]}
+                  onChange={(e) => {
+                    const nextB = e.target.value;
+                    const curA = comparison.selected_editions[0] ?? comparison.available_editions[0];
+                    const nextA =
+                      nextB === curA
+                        ? comparison.available_editions.find((ed) => ed !== nextB) ?? curA
+                        : curA;
+                    onSelectEditions(nextA, nextB);
+                  }}
+                  className="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-ink"
+                >
+                  {comparison.available_editions.map((ed) => (
+                    <option key={ed} value={ed}>
+                      {formatEdition(ed, uiLang)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
 
@@ -407,6 +452,12 @@ export function FairMatchArena({
                       {mainPair.diff_gain_ci_high > 0 ? `+${mainPair.diff_gain_ci_high}` : mainPair.diff_gain_ci_high}] •{" "}
                       {formatPValue(mainPair.p_value)}
                     </span>
+                  </div>
+                  <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <span className="font-semibold text-slate-700">
+                      {isKz ? "Талдау бірлігі:" : "Единица анализа:"}
+                    </span>{" "}
+                    {isKz ? comparison.analysis_unit_kz : comparison.analysis_unit_ru}
                   </div>
                   {comparison.fair_match_pairs.length < 2 && (
                     <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">

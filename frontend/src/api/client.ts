@@ -34,11 +34,20 @@ export function fetchOverview(threshold = 60): Promise<OverviewResponse> {
 export function fetchCompareEditions(
   goalCode = "5.1.2.16",
   baselineTol = 5.0,
-  threshold = 60
+  threshold = 60,
+  editionA?: string,
+  editionB?: string
 ): Promise<CompareEditionsResponse> {
-  return requestJson<CompareEditionsResponse>(
-    `/compare-editions?goal_code=${encodeURIComponent(goalCode)}&baseline_tol=${baselineTol}&threshold=${threshold}`
-  );
+  const qs = new URLSearchParams({
+    goal_code: goalCode,
+    baseline_tol: String(baselineTol),
+    threshold: String(threshold),
+  });
+  if (editionA && editionB && editionA !== editionB) {
+    qs.set("edition_a", editionA);
+    qs.set("edition_b", editionB);
+  }
+  return requestJson<CompareEditionsResponse>(`/compare-editions?${qs.toString()}`);
 }
 
 export function postRebalance(params: {

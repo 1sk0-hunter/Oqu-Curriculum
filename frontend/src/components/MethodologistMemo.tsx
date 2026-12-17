@@ -1,4 +1,5 @@
-import { Clock, FileText, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckSquare, Clock, FileText, Printer, ShieldCheck, Sparkles } from "lucide-react";
 import type { LangCode, MethodologistPackResponse } from "../types/api";
 
 interface MethodologistMemoProps {
@@ -19,6 +20,11 @@ export function MethodologistMemo({
   onGenerate,
 }: MethodologistMemoProps) {
   const isUiKz = uiLang === "kz";
+  const [approvedByMethodologist, setApprovedByMethodologist] = useState(false);
+
+  useEffect(() => {
+    setApprovedByMethodologist(false);
+  }, [pack?.generated_at, pack?.lang]);
 
   return (
     <section className="print-only-card rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -141,6 +147,32 @@ export function MethodologistMemo({
             <div className="rounded-xl border border-brand-200 bg-brand-50/70 p-3.5 text-sm font-medium leading-relaxed text-ink">
               {pack.ktp_decision}
             </div>
+
+            {/* Human-in-the-loop Methodologist Approval */}
+            <label className="no-print flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={approvedByMethodologist}
+                onChange={(e) => setApprovedByMethodologist(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-brand-700"
+              />
+              <span>
+                {isUiKz
+                  ? "Әдіскер тексеруі: сандар мен сценарийлік ұсыныс тексерілді, педкеңеске ұсынуға болады."
+                  : "Контроль методиста: цифры и сценарная рекомендация сверены, документ готов к вынесению на педсовет."}
+              </span>
+            </label>
+
+            {approvedByMethodologist && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                <CheckSquare className="h-4 w-4 shrink-0 text-emerald-700" />
+                <span>
+                  {isUiKz
+                    ? `Әдіскер мақұлдады • ${pack.generated_at}`
+                    : `Согласовано методистом • ${pack.generated_at}`}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* 45-Minute Remedial Lesson Plan */}

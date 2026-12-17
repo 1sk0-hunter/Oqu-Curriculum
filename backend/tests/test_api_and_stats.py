@@ -360,3 +360,87 @@ def test_fairmatch_strict_1_to_1_and_three_editions_warning(reset_store_after_te
     assert data["independent_classes_count"] == 2
     assert data["editions_warning_ru"] is not None
     assert "Edition_3" in data["editions_warning_ru"]
+    assert data["available_editions"] == ["Edition_1", "Edition_2", "Edition_3"]
+
+    # Explicit 3+ edition pair selection: compare Edition_1 vs Edition_3
+    cmp_13 = client.get(
+        "/api/v1/compare-editions?goal_code=5.1.2.16&baseline_tol=5.0&threshold=60&edition_a=Edition_1&edition_b=Edition_3"
+    )
+    assert cmp_13.status_code == 200
+    d13 = cmp_13.json()
+    assert d13["selected_editions"] == ["Edition_1", "Edition_3"]
+    assert len(d13["fair_match_pairs"]) == 1
+    assert d13["fair_match_pairs"][0]["edition_2_class"]["textbook_edition"] == "Edition_3"
+
+
+def test_rebalance_rejects_negative_and_float_hours(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    # Negative hours_delta must fail with 422
+    neg = client.post(
+        "/api/v1/rebalance",
+        json={"donor_goal": "5.1.2.17", "target_goal": "5.1.2.16", "hours_delta": -1, "threshold": 60},
+    )
+    assert neg.status_code == 422
+
+    # Fractional custom_allocations must fail with 422 (StrictInt)
+    frac = client.post(
+        "/api/v1/rebalance",
+        json={
+            "custom_allocations": {
+                "5.1.2.14": 2,
+                "5.1.2.15": 2,
+                "5.1.2.16": 1.5,
+                "5.1.2.17": 2.5,
+                "5.1.2.18": 2,
+            },
+            "threshold": 60,
+        },
+    )
+    assert frac.status_code == 422
+
+
+def test_hungarian_optimal_matching_and_multipair_loco(reset_store_after_test: TestClient) -> None:
+    client = reset_store_after_test
+    # Textbook counterexample where greedy fails (gets 1 pair) while Hungarian gets 2 pairs:
+    # Ed1: 5А (pre=45.0), 5Б (pre=48.0)
+    # Ed2: 5В (pre=47.5), 5Г (pre=52.0), baseline_tol=5.0
+    # Greedy picks (5Б 48.0, 5В 47.5) leaving |45.0 - 52.0| = 7.0 > 5.0 (only 1 pair).
+    # Hungarian picks (5А 45.0, 5В 47.5) AND (5Б 48.0, 5Г 52.0) -> 2 pairs!
+    # Add a 3rd pair (5Д 60.0 vs 5Е 60.5) so LOCO also tests multi-pair aggregation (2 remaining pairs).
+    rows = [
+        "student_id,class_name,language,goal_code,textbook_edition,actual_hours,review_hours_plan,pre_score,post_score"
+    ]
+    specs = [
+        ("5А", "Edition_1", 45.0, 53.0),
+        ("5Б", "Edition_1", 48.0, 56.0),
+        ("5В", "Edition_2", 47.5, 65.5),
+        ("5Г", "Edition_2", 52.0, 69.0),
+        ("5Д", "Edition_1", 60.0, 68.0),
+        ("5Е", "Edition_2", 60.5, 77.5),
+    ]
+    for cls_name, ed, pre_base, post_base in specs:
+        for i in range(1, 17):
+            v = (i % 3) - 1
+            rows.append(
+                f"{cls_name}_{i:02d},{cls_name},RU,5.1.2.16,{ed},4,1,{pre_base + v},{post_base + (2 * v)}"
+            )
+
+    up = client.post(
+        "/api/v1/dataset/upload",
+        files={"file": ("hungarian.csv", "\n".join(rows).encode("utf-8"), "text/csv")},
+    )
+    assert up.status_code == 200
+
+    cmp = client.get("/api/v1/compare-editions?goal_code=5.1.2.16&baseline_tol=5.0&threshold=60")
+    assert cmp.status_code == 200
+    data = cmp.json()
+    assert data["matching_method"] == "hungarian_1to1"
+    assert len(data["fair_match_pairs"]) == 3
+    assert data["independent_classes_count"] == 6
+    assert "Кластерный уровень" in data["analysis_unit_ru"]
+    # Dropping 5Е leaves 2 matched pairs (5А vs 5В, 5Б vs 5Г) and LOCO aggregates across both
+    loco_by_drop = {r["dropped_class"]: r for r in data["loco_stress_test"]}
+    assert loco_by_drop["5Е"]["fair_match_pairs_count"] == 2
+    assert loco_by_drop["5Е"]["verdict_stable"] is True
+    assert loco_by_drop["5Е"]["diff_gain"] is not None
+    assert loco_by_drop["5Е"]["ci_low"] > 0.0

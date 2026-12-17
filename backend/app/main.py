@@ -154,6 +154,7 @@ async def post_methodologist_pack(req: MethodologistPackRequest) -> Methodologis
             donor_goal=req.donor_goal,
             target_goal=req.target_goal,
             hours_delta=req.hours_delta,
+            custom_allocations=req.custom_allocations,
             threshold=req.threshold,
         )
     except ValueError as exc:

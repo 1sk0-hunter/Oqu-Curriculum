@@ -71,10 +71,17 @@ export function HeaderBar({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs">
+            <div
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
+              title={
+                isKz
+                  ? "Тақырыпты меңгерді деп есептелетін ең төменгі балл (әдепкі: 60%)"
+                  : "Проходной балл, с которого тема считается освоенной (по умолчанию 60%)"
+              }
+            >
               <SlidersHorizontal className="h-4 w-4 shrink-0 text-slate-500" />
               <span className="whitespace-nowrap font-medium text-slate-600">
-                {isKz ? "Шек:" : "Порог:"}
+                {isKz ? "Өту балы:" : "Проходной балл:"}
               </span>
               <input
                 type="range"

@@ -336,8 +336,8 @@ export function FairMatchArena({
                   <div>
                     <h3 className="text-base font-extrabold text-emerald-950">
                       {isKz
-                        ? `Бір метрикадағы қорытынды бұрылысы (Симпсон парадоксы): FairMatch-те ${fairPostWinnerLabel} жоғары!`
-                        : `Переворот вывода на одной метрике (Парадокс Симпсона): в FairMatch выше ${fairPostWinnerLabel}!`}
+                        ? `Шикі орташаға сенуге болмайды: тең сыныптарда ${fairPostWinnerLabel} жоғары!`
+                        : `Почему нельзя верить сырому среднему: при равном старте выше ${fairPostWinnerLabel}!`}
                     </h3>
                     <p className="mt-1 text-sm text-emerald-900">
                       {isKz

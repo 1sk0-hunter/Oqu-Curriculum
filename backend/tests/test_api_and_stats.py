@@ -575,3 +575,32 @@ def test_audit_edge_cases_cors_patch_xls_persistence_and_boundaries(reset_store_
         & (restarted_store.active_df["goal_code"] == "5.1.2.16")
     ]
     assert float(reloaded["post_score"].iloc[0]) == 60.0
+
+    # 5. Hyphenated words must not trigger subtraction (5.1.2.17/18)
+    hyphen_task = client.post(
+        "/api/v1/ai/map-task",
+        json={"task_text": "Онлайн-тест по дробям: сократите дробь 12/18 до несократимого вида.", "lang": "ru"},
+    )
+    assert hyphen_task.status_code == 200
+    assert hyphen_task.json()["goal_code"] == "5.1.2.14"
+
+    # 6. Methodologist pack respects manual custom_allocations
+    custom_pack = client.post(
+        "/api/v1/ai/methodologist-pack",
+        json={
+            "lang": "ru",
+            "donor_goal": "5.1.2.17",
+            "target_goal": "5.1.2.16",
+            "hours_delta": 1,
+            "custom_allocations": {
+                "5.1.2.14": 2,
+                "5.1.2.15": 2,
+                "5.1.2.16": 3,
+                "5.1.2.17": 1,
+                "5.1.2.18": 2,
+            },
+        },
+    )
+    assert custom_pack.status_code == 200
+    assert custom_pack.json()["verified_numbers"]["target_hours_after"] == 3
+    assert custom_pack.json()["verified_numbers"]["donor_hours_after"] == 1

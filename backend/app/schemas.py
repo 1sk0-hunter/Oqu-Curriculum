@@ -301,7 +301,8 @@ class MethodologistPackRequest(BaseModel):
     lang: LangCode = "ru"
     donor_goal: str = "5.1.2.17"
     target_goal: str = "5.1.2.16"
-    hours_delta: int = Field(default=1, ge=0, le=5)
+    hours_delta: StrictInt = Field(default=1, ge=0, le=5)
+    custom_allocations: Optional[dict[str, StrictInt]] = None
     threshold: float = Field(default=60.0, ge=40.0, le=85.0)
     baseline_tol: float = Field(default=5.0, ge=1.0, le=15.0)
 

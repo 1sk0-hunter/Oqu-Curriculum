@@ -30,8 +30,10 @@ export function App() {
   const [uiLang, setUiLang] = useState<LangCode>("ru");
   const [memoLang, setMemoLang] = useState<LangCode>("ru");
   const [threshold, setThreshold] = useState<number>(60);
+  const [debouncedThreshold, setDebouncedThreshold] = useState<number>(60);
   const [selectedGoal, setSelectedGoal] = useState<string>("5.1.2.16");
   const [editionPair, setEditionPair] = useState<[string, string] | null>(null);
+  const [customAllocations, setCustomAllocations] = useState<Record<string, number> | null>(null);
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [datasetVersion, setDatasetVersion] = useState<number>(0);
 
@@ -50,28 +52,36 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedThreshold(threshold), 180);
+    return () => clearTimeout(timer);
+  }, [threshold]);
+
+  useEffect(() => {
     fetchSampleTasks().then(setTasks).catch(() => {});
   }, []);
 
   const loadMainData = useCallback(async () => {
     try {
       setError(null);
+      const rebalancePayload = customAllocations
+        ? { custom_allocations: customAllocations, threshold: debouncedThreshold }
+        : {
+            donor_goal: "5.1.2.17",
+            target_goal: "5.1.2.16",
+            hours_delta: isOptimized ? 1 : 0,
+            threshold: debouncedThreshold,
+          };
       const [ov, cmp, reb, tg] = await Promise.all([
-        fetchOverview(threshold),
+        fetchOverview(debouncedThreshold),
         fetchCompareEditions(
           selectedGoal,
           5.0,
-          threshold,
+          debouncedThreshold,
           editionPair?.[0],
           editionPair?.[1]
         ),
-        postRebalance({
-          donor_goal: "5.1.2.17",
-          target_goal: "5.1.2.16",
-          hours_delta: isOptimized ? 1 : 0,
-          threshold,
-        }),
-        fetchTeachingGroups(selectedGoal, threshold),
+        postRebalance(rebalancePayload),
+        fetchTeachingGroups(selectedGoal, debouncedThreshold),
       ]);
       setOverview(ov);
       setComparison(cmp);
@@ -80,7 +90,7 @@ export function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка загрузки данных с сервера FastAPI");
     }
-  }, [threshold, selectedGoal, editionPair, isOptimized, datasetVersion]);
+  }, [debouncedThreshold, selectedGoal, editionPair, customAllocations, isOptimized, datasetVersion]);
 
   useEffect(() => {
     loadMainData();
@@ -99,11 +109,12 @@ export function App() {
   async function handleAutoOptimize() {
     setRebalanceLoading(true);
     try {
+      setCustomAllocations(null);
       const reb = await postRebalance({
         donor_goal: "5.1.2.17",
         target_goal: "5.1.2.16",
         hours_delta: 1,
-        threshold,
+        threshold: debouncedThreshold,
       });
       setRebalance(reb);
       setIsOptimized(true);
@@ -115,11 +126,12 @@ export function App() {
   async function handleResetRebalance() {
     setRebalanceLoading(true);
     try {
+      setCustomAllocations(null);
       const reb = await postRebalance({
         donor_goal: "5.1.2.17",
         target_goal: "5.1.2.16",
         hours_delta: 0,
-        threshold,
+        threshold: debouncedThreshold,
       });
       setRebalance(reb);
       setIsOptimized(false);
@@ -155,9 +167,10 @@ export function App() {
 
     setRebalanceLoading(true);
     try {
+      setCustomAllocations(allocations);
       const reb = await postRebalance({
         custom_allocations: allocations,
-        threshold,
+        threshold: debouncedThreshold,
       });
       setRebalance(reb);
       setIsOptimized(reb.goals_plan.some((g) => g.hours_diff !== 0));
@@ -178,7 +191,8 @@ export function App() {
         donor_goal: rebalance?.donor_goal ?? "5.1.2.17",
         target_goal: targetCode,
         hours_delta: activeDelta,
-        threshold,
+        custom_allocations: customAllocations ?? undefined,
+        threshold: debouncedThreshold,
         baseline_tol: 5.0,
       });
       setMemoPack(pack);
@@ -350,6 +364,7 @@ export function App() {
         onDatasetChanged={() => {
           setMemoPack(null);
           setEditionPair(null);
+          setCustomAllocations(null);
           setDatasetVersion((v) => v + 1);
         }}
       />

@@ -82,6 +82,7 @@ export function generateMethodologistPack(params: {
   donor_goal?: string;
   target_goal?: string;
   hours_delta?: number;
+  custom_allocations?: Record<string, number>;
   threshold?: number;
   baseline_tol?: number;
 }): Promise<MethodologistPackResponse> {
